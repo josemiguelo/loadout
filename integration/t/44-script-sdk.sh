@@ -173,7 +173,7 @@ refuses "script 'bad' has no setting 'managedBy'" <<'TS'
 script("bad", { managedBy: "x.ts", runCommand: "true" } as any);
 TS
 refuses "program 'bad' via 'brew' has no setting 'managedBy'" <<'TS'
-program("bad", { canBeInstalled: [withBrew({ managedBy: "x.ts" } as any)] });
+program("bad", { installWith: [brewInstaller({ managedBy: "x.ts" } as any)] });
 TS
 refuses "machine 'bad' has no setting 'runs'" <<'TS'
 machine("bad", { runs: [] } as any);
@@ -186,15 +186,15 @@ refuses "scripts.bad: file 'none.sh' not found" <<'TS'
 script("bad", { runCommand: runFile("none.sh") });
 TS
 refuses "program 'bad' has no way to install named 'mac' (it has: linux)" <<'TS'
-const bad: any = program("bad", { canBeInstalled: [withBrew, withCustomSteps("linux", { installCommand: "true", versionCommand: "true" })] });
+const bad: any = program("bad", { installWith: [brewInstaller, custom("linux", { installCommand: "true", versionCommand: "true" })] });
 bad("mac");
 TS
 refuses "installer 'brew' is called with programs or with settings" <<'TS'
-(withBrew as any)();
+(brewInstaller as any)();
 TS
 refuses "installer 'tapped' needs 'tap'" <<'TS'
 const withTapped: any = installer("tapped", { neededBinary: "sh", installerParams: ["tap"], installCommand: "true {tap}", checkCommand: "true" });
-program("bad", { canBeInstalled: [withTapped({ packageName: "x" })] });
+program("bad", { installWith: [withTapped({ packageName: "x" })] });
 TS
 refuses "installer 'bad': 'packageName' is already a setting" <<'TS'
 installer("bad", { installerParams: ["packageName"] });

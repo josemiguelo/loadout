@@ -15,7 +15,7 @@ if (process.execPath !== "$BIN") throw new Error("loadout.ts ran with " + proces
 
 // A program whose provides folder holds a bun of its own, as brew's bin can.
 const brewish = program("brewish", {
-  canBeInstalled: [withCustomSteps({ installCommand: "true", addsToPath: { brewish: "$PWD/otherbin" } })],
+  installWith: [custom({ installCommand: "true", addsToPath: { brewish: "$PWD/otherbin" } })],
   versionCommand: "echo 1.0",
 });
 

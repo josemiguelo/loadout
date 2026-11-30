@@ -49,7 +49,7 @@ ok "machine new runs eligible scripts"
 # Skipped by converge, an error when explicitly requested, not observed.
 ts_file repo/programs/never.loadout.ts <<'TS'
 program("never-mapped", {
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false" })],
+  installWith: [custom("manual", { installCommand: "false" })],
 });
 TS
 compile_repo repo
@@ -77,7 +77,7 @@ const pacmanLike = installer("pacman-like", {
   versionRegex: /([0-9.]+)/,
 });
 
-const tool = program("tool", { canBeInstalled: [pacmanLike] });
+const tool = program("tool", { installWith: [pacmanLike] });
 
 machine("m1", { install: [tool] });
 TS
@@ -100,12 +100,12 @@ const flat = installer("flat", {
 });
 
 const flatRuntime = program("flat-runtime", {
-  canBeInstalled: [withCustomSteps({ installCommand: "false", addsToPath: { "loadout-test-flat": true } })],
+  installWith: [custom({ installCommand: "false", addsToPath: { "loadout-test-flat": true } })],
 });
 
 flat.needs(flatRuntime);
 
-const app = program("app", { canBeInstalled: [flat] });
+const app = program("app", { installWith: [flat] });
 
 machine("m1", { install: [flatRuntime, app] });
 TS
@@ -135,8 +135,8 @@ const brewish = installer("brewish", {
 });
 
 const setupBrewish = program("setup-brewish", {
-  canBeInstalled: [
-    withCustomSteps({
+  installWith: [
+    custom({
       installCommand: "false",
       isInstalled: "test -x $LANDED/loadout-test-brewish",
       addsToPath: { "loadout-test-brewish": "$LANDED" },
@@ -146,8 +146,8 @@ const setupBrewish = program("setup-brewish", {
 
 brewish.needs(setupBrewish);
 
-const app = program("app", { canBeInstalled: [brewish] });
-const other = program("other", { canBeInstalled: [brewish] });
+const app = program("app", { installWith: [brewish] });
+const other = program("other", { installWith: [brewish] });
 
 machine("m1", { install: [setupBrewish, app] });
 machine("m2", { install: [setupBrewish, app, other] });
@@ -190,12 +190,12 @@ const ghostpm = installer("ghostpm", {
   versionRegex: /([0-9.]+)/,
 });
 
-const viapm = program("viapm", { canBeInstalled: [ghostpm] });
+const viapm = program("viapm", { installWith: [ghostpm] });
 
 const byitself = program("byitself", {
   versionCommand: "byitself-definitely-not-here --version",
   versionRegex: /([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false" })],
+  installWith: [custom("manual", { installCommand: "false" })],
 });
 
 machine("m1", { install: [viapm, byitself] });
@@ -214,13 +214,13 @@ ok "a check whose tool is absent is 'not checked' with the reason, not 'missing'
 ts_repo vdeps
 ts_file vdeps/programs/vdeps.loadout.ts <<'TS'
 const prereq = program("prereq", {
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "true" })],
+  installWith: [custom("manual", { installCommand: "true" })],
 });
 
 const tool = program("tool", {
-  canBeInstalled: [
-    withCustomSteps("withprereq", { installCommand: "true", dependsOn: [prereq] }),
-    withCustomSteps("plain", { installCommand: "true" }),
+  installWith: [
+    custom("withprereq", { installCommand: "true", dependsOn: [prereq] }),
+    custom("plain", { installCommand: "true" }),
   ],
 });
 
@@ -240,14 +240,14 @@ ok "a variant's depends-on is planned only on machines mapping that variant"
 # (A program's command runs in its own directory: the markers land in programs/.)
 ts_repo skipdeps
 ts_file skipdeps/programs/tool.loadout.ts <<'TS'
-const base = program("base", { canBeInstalled: [withCustomSteps({ installCommand: "false" })] });
+const base = program("base", { installWith: [custom({ installCommand: "false" })] });
 
 const needsBase = program("needs-base", {
   dependsOn: [base],
-  canBeInstalled: [withCustomSteps({ installCommand: "touch needs-base.ran" })],
+  installWith: [custom({ installCommand: "touch needs-base.ran" })],
 });
 
-const alone = program("alone", { canBeInstalled: [withCustomSteps({ installCommand: "touch alone.ran" })] });
+const alone = program("alone", { installWith: [custom({ installCommand: "touch alone.ran" })] });
 
 machine("m1", { install: [base, needsBase, alone] });
 TS

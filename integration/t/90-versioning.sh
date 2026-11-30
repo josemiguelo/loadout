@@ -5,7 +5,7 @@ ts_root verrepo <<'TS'
 program("git", {
   versionCommand: "git --version",
   versionRegex: /git version ([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false" })],
+  installWith: [custom("manual", { installCommand: "false" })],
 });
 TS
 repo_opt verrepo/loadout.ts 'minLoadoutVersion: "999.0.0"'
@@ -22,7 +22,7 @@ ts_root verrepo <<'TS'
 const git = program("git", {
   versionCommand: "git --version",
   versionRegex: /git version ([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false" })],
+  installWith: [custom("manual", { installCommand: "false" })],
 });
 
 machine("m1", { install: [git] });

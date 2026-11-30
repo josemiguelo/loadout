@@ -10,7 +10,7 @@ const fake = installer("fake", {
   versionRegex: /mytool ([0-9.]+)/,
 });
 
-const mytool = program("mytool", { canBeInstalled: [fake] });
+const mytool = program("mytool", { installWith: [fake] });
 
 machine("m1", { install: [mytool] });
 TS
@@ -49,10 +49,10 @@ const fake3 = installer("fake3", {
   versionRegex: /([0-9][0-9.]*)/,
 });
 
-const mytool = program("mytool", { canBeInstalled: [fake] });
-const othertool = program("othertool", { canBeInstalled: [fake2] });
-const batchtool = program("batchtool", { canBeInstalled: [fake3] });
-const uptodate = program("uptodate", { canBeInstalled: [fake3] });
+const mytool = program("mytool", { installWith: [fake] });
+const othertool = program("othertool", { installWith: [fake2] });
+const batchtool = program("batchtool", { installWith: [fake3] });
+const uptodate = program("uptodate", { installWith: [fake3] });
 
 machine("m1", { install: [mytool, othertool, batchtool, uptodate] });
 TS
@@ -89,8 +89,8 @@ printf 'fooapp 1:1.2.0-1 -> 1:1.3.0-2\nnotmine 5.1-1 -> 5.2-1\n'
 SH
 chmod +x pacbin/pacman pacbin/checkupdates
 ts_file pacrepo/programs/pac.loadout.ts <<'TS'
-const fooapp = program("fooapp", { canBeInstalled: [withPacman] });
-const barapp = program("barapp", { canBeInstalled: [withPacman] });
+const fooapp = program("fooapp", { installWith: [pacmanInstaller] });
+const barapp = program("barapp", { installWith: [pacmanInstaller] });
 
 machine("m1", { install: [fooapp, barapp] });
 TS

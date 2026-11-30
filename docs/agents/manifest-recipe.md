@@ -3,22 +3,22 @@
 The wiki's "Writing your manifest" is the user-facing long form. Match
 top-down, first fit wins:
 
-1. Standard package → `canBeInstalled: [withDnf, withBrew, …]` listing ONLY installers
+1. Standard package → `installWith: [dnfInstaller, brewInstaller, …]` listing ONLY installers
    where the claim is true (it's unverified; a false entry is a mappable
    lie). The installer usually ships with loadout (`loadout installer list`;
    the SDK exports it); declare one only to add a mechanism or replace a
    built-in.
 2. Different package id → that installer configured where it's named:
-   `withBrewCask({ packageName: "gcloud-cli" })`, `withFlatpak({ packageName:
+   `brewCaskInstaller({ packageName: "gcloud-cli" })`, `flatpakInstaller({ packageName:
    "md.obsidian.Obsidian" })`.
 3. Special install command, same mechanism → `<installer>({ command:
    … })`, so check/probe derive. Key by what it IS: a cask is
-   `withBrewCask({ … })`, not `withBrew({ … })`.
+   `brewCaskInstaller({ … })`, not `brewInstaller({ … })`.
 4. Prerequisite step (tap/repo/remote) → its own program + `dependsOn`,
    never `&&`-chained into another program's command; on the variant when
    only that mechanism needs it. When EVERY program of a mechanism needs it
    (a pm's config, the flathub remote, a COPR's dnf-plugins-core), the
-   installer `requires` it (`withFlatpak.needs(flathubRemote)`). When
+   installer `requires` it (`flatpakInstaller.needs(flathubRemote)`). When
    that step installs the installer's own tool (flatpak on a distro
    without it, Homebrew), its variant also has `addsToPath: { flatpak: true }`
    (plus `at: …` when it lands off PATH), or the plan refuses the missing
@@ -28,11 +28,11 @@ top-down, first fit wins:
    version formats. When several programs need the SAME shaped script (rpm
    repo + key + install, a brew tap), make it an installer with `installerParams:
    [...]` and one `runFile(…)` pattern; the variants carry only their
-   values (`withBrewTap({ tap: "owner/tap" })`).
+   values (`brewTap({ tap: "owner/tap" })`).
 6. Truth not in a package db (dnf groups, virtual provides) → override the
    check (`versionCommand: "rpm -q --whatprovides …"`, a managing script, or
    `isInstalled: "…"` when there's no version), keep the rest derived.
-7. No pm at all → `withCustomSteps({ installCommand: … })` (or `module`) + a
+7. No pm at all → `custom({ installCommand: … })` (or `module`) + a
    program-level `versionCommand: …`; `searchPath: ["$HOME/.local/bin"]` when it lands
    off a fresh shell's PATH.
 8. Nothing to "have" (dotfiles, services) → a `script()` + check, run per

@@ -19,10 +19,10 @@ import { fileURLToPath } from "node:url";
 // ─── references ─────────────────────────────────────────────────────────
 
 /**
- * An installer, named for how it reads in `install`: as it is in a program
- * (`canBeInstalled: [withBrew]`), called with what that program's package needs
- * (`withOmarchy({ packageName: "mise-bin" })`, `withBrewTap({ tap: "hashicorp/tap" })`),
- * and called with programs in a machine (`withBrew(just, vim)`).
+ * An installer, read after `installWith`: as it is in a program
+ * (`installWith: [brewInstaller]`), called with what that program's package needs
+ * (`omarchyInstaller({ packageName: "mise-bin" })`, `brewTap({ tap: "hashicorp/tap" })`),
+ * and called with programs in a machine (`brewInstaller(just, vim)`).
  */
 export type Installer<Param extends string = never> = {
   (settings: VariantSpec & { readonly [P in Param]: string }): VariantEntry<never>;
@@ -32,7 +32,7 @@ export type Installer<Param extends string = never> = {
   readonly kind: "installer";
   readonly name: string;
 };
-/** Called in a machine with one of its `withCustomSteps()` ways to install: `setupBrew("linux")`. */
+/** Called in a machine with one of its `custom()` ways to install: `setupBrew("linux")`. */
 export type Program<Way extends string = never> = {
   (way: Way): ProgramVariant;
   readonly kind: "program";
@@ -61,7 +61,7 @@ function callable<T>(kind: string, name: string, call: (args: any[], self: T) =>
   return ref;
 }
 
-/** Programs with an installer, in a machine: `withOmarchy(curl, git)`. */
+/** Programs with an installer, in a machine: `omarchyInstaller(curl, git)`. */
 export type ProgramsWith = { readonly kind: "programs-with"; readonly installer: { readonly name: string }; readonly programs: Program[] };
 
 /** One, or a list of them, nested as deep as shared lists nest: flattened wherever it's read. */
@@ -102,16 +102,16 @@ function split(given: object, params: readonly string[]) {
 }
 
 /** The built-in installers: shipped with loadout, `loadout installer list` lists them. */
-export const withApt = installerRef("apt");
-export const withBrew = installerRef("brew");
-export const withBrewCask = installerRef("brew-cask");
-export const withDnf = installerRef("dnf");
-export const withDnfCopr = installerRef("dnf-copr", ["copr"]);
-export const withDnfRepo = installerRef("dnf-repo", ["repofile"]);
-export const withFlatpak = installerRef("flatpak");
-export const withOmarchy = installerRef("omarchy");
-export const withOmarchyAur = installerRef("omarchy-aur");
-export const withPacman = installerRef("pacman");
+export const aptInstaller = installerRef("apt");
+export const brewInstaller = installerRef("brew");
+export const brewCaskInstaller = installerRef("brew-cask");
+export const dnfInstaller = installerRef("dnf");
+export const dnfCoprInstaller = installerRef("dnf-copr", ["copr"]);
+export const dnfRepoInstaller = installerRef("dnf-repo", ["repofile"]);
+export const flatpakInstaller = installerRef("flatpak");
+export const omarchyInstaller = installerRef("omarchy");
+export const omarchyAurInstaller = installerRef("omarchy-aur");
+export const pacmanInstaller = installerRef("pacman");
 
 // ─── where a declaration is ─────────────────────────────────────────────
 
@@ -285,7 +285,7 @@ export function runFile(path: string, ...args: string[]): string {
   return ["file:" + path, ...args.map(word)].join(" ");
 }
 
-/** A repo file as an installer param's value: `withDnfRepo({ repofile: repoFile("x.repo") })`, from the declaring file's folder. */
+/** A repo file as an installer param's value: `dnfRepoInstaller({ repofile: repoFile("x.repo") })`, from the declaring file's folder. */
 export const repoFile = (path: string) => `file:${path}`;
 
 /**
@@ -311,7 +311,7 @@ const distinct = <T>(xs: T[]) => [...new Set(xs)];
 export type InstallerSpec<Param extends string = string> = {
   /** The binary that must be there for it to work. */
   neededBinary?: string;
-  /** What a program calls it with, besides the settings every installer takes (`withBrewTap({ tap: "…" })`); `{tap}` in the commands. */
+  /** What a program calls it with, besides the settings every installer takes (`brewTap({ tap: "…" })`); `{tap}` in the commands. */
   installerParams?: readonly Param[];
   /** Installs `{packageName}`. */
   installCommand?: string;
@@ -386,7 +386,7 @@ export type VariantSpec = {
   keepUnused?: string;
 };
 
-/** One way a program is installed; Way is its name when it's a `withCustomSteps()` one. */
+/** One way a program is installed; Way is its name when it's a `custom()` one. */
 export type VariantEntry<Way extends string = string> = {
   readonly kind: "variant";
   readonly key: string;
@@ -397,10 +397,10 @@ export type VariantEntry<Way extends string = string> = {
   readonly way?: Way;
 };
 
-/** Its own way to install (`withCustomSteps("linux", {...})`); named "custom" when unnamed. */
-export function withCustomSteps<const Way extends string>(name: Way, spec: VariantSpec): VariantEntry<Way>;
-export function withCustomSteps(spec: VariantSpec): VariantEntry<"custom">;
-export function withCustomSteps(a: string | VariantSpec, b?: VariantSpec): VariantEntry {
+/** Its own way to install (`custom("linux", {...})`); named "custom" when unnamed. */
+export function custom<const Way extends string>(name: Way, spec: VariantSpec): VariantEntry<Way>;
+export function custom(spec: VariantSpec): VariantEntry<"custom">;
+export function custom(a: string | VariantSpec, b?: VariantSpec): VariantEntry {
   return typeof a === "string" ? { kind: "variant", key: a, way: a, spec: b!, at: caller() } : { kind: "variant", key: "custom", way: "custom", spec: a, at: caller() };
 }
 
@@ -449,17 +449,17 @@ function variantJSON(what: string, v: VariantSpec, values: Record<string, string
   return value;
 }
 
-/** A way to install in a program: an installer that needs nothing said, one called with settings, or `withCustomSteps()`. */
+/** A way to install in a program: an installer that needs nothing said, one called with settings, or `custom()`. */
 type Way = Installer<never> | VariantEntry;
-/** The names of the `withCustomSteps()` ways among W. */
+/** The names of the `custom()` ways among W. */
 type CustomName<W> = W extends VariantEntry<infer N> ? N : never;
 
 export type ProgramSpec<W extends Way = Way> = {
   description?: string;
   tags?: string[];
   dependsOn?: Many<Program>;
-  /** Its ways to install, in order: `withBrew`, `withOmarchy({ packageName: "…" })`, `withCustomSteps(…)`. */
-  canBeInstalled: W[];
+  /** Its ways to install, in order: `brewInstaller`, `omarchyInstaller({ packageName: "…" })`, `custom(…)`. */
+  installWith: W[];
   /** A command printing the version, for every way to install that has no check of its own. */
   versionCommand?: string;
   /** Reads the version, as its first group, from what versionCommand prints. */
@@ -478,7 +478,7 @@ export type ProgramSpec<W extends Way = Way> = {
   keepUnused?: string;
 };
 
-const programSpecSettings: Record<keyof ProgramSpec, true> = { description: true, tags: true, dependsOn: true, canBeInstalled: true, versionCommand: true, versionRegex: true, searchPath: true, outdatedCommand: true, upgradeCommand: true, updates: true, canWait: true, keepUnused: true };
+const programSpecSettings: Record<keyof ProgramSpec, true> = { description: true, tags: true, dependsOn: true, installWith: true, versionCommand: true, versionRegex: true, searchPath: true, outdatedCommand: true, upgradeCommand: true, updates: true, canWait: true, keepUnused: true };
 
 export function program<const W extends Way>(name: string, spec: ProgramSpec<W>): Program<CustomName<W>> {
   const at = caller();
@@ -489,7 +489,7 @@ export function program<const W extends Way>(name: string, spec: ProgramSpec<W>)
   conflict(what, spec, ["upgradeCommand", "updates"], at);
   if (spec.upgradeCommand !== undefined && spec.outdatedCommand === undefined) fail(`${what}: upgradeCommand moves the program outdatedCommand says is behind: set it too`, at);
   const install: JSON = {};
-  for (const entry of spec.canBeInstalled) {
+  for (const entry of spec.installWith) {
     const key = entry.kind === "installer" ? entry.name : entry.key;
     if (key in install) fail(`${what} has two '${key}' variants`, entry.kind === "installer" ? at : entry.at);
     if (entry.kind === "installer") install[key] = {};
@@ -498,7 +498,7 @@ export function program<const W extends Way>(name: string, spec: ProgramSpec<W>)
       spare(`${what} via '${key}'`, entry.spec.keepUnused, entry.at);
     }
   }
-  if (Object.keys(install).length === 0) fail(`${what} has no way to install it: list them in canBeInstalled`, at);
+  if (Object.keys(install).length === 0) fail(`${what} has no way to install it: list them in installWith`, at);
   spare(what, spec.keepUnused, at);
   const origin = originOf(at.file);
   if (!variantsOf.has(name)) variantsOf.set(name, Object.keys(install));
@@ -524,7 +524,7 @@ export function program<const W extends Way>(name: string, spec: ProgramSpec<W>)
     origin: origin || undefined,
   }));
   return callable<Program<CustomName<W>>>("program", name, ([way], self) => {
-    const ways = spec.canBeInstalled.filter((w) => w.kind === "variant" && w.way !== undefined).map((w) => (w as VariantEntry).key);
+    const ways = spec.installWith.filter((w) => w.kind === "variant" && w.way !== undefined).map((w) => (w as VariantEntry).key);
     if (!ways.includes(way)) fail(`${what} has no way to install named '${way}' (it has: ${ways.join(", ") || "none"})`, caller());
     return { kind: "program-variant", program: self, variant: way };
   });
@@ -812,7 +812,7 @@ export type MachineSpec<Data> = {
   extends?: Many<Profile>;
   /** Its settings, over the profiles' and the schema's defaults. */
   data?: DeepPartial<Data>;
-  /** Programs by their only way to install, by a named one (`setupBrew("linux")`), or with an installer (`withBrew(just, vim)`). */
+  /** Programs by their only way to install, by a named one (`setupBrew("linux")`), or with an installer (`brewInstaller(just, vim)`). */
   install?: Many<Program | ProgramVariant | ProgramsWith>;
   /** Scripts it runs: as they are, called with options (`t2ChargeLimit({ limit: 90 })`); lists are flattened. */
   run?: Many<RunEntry>;
@@ -836,7 +836,7 @@ function machineConfig<Data>(label: string, spec: MachineSpec<Data>, at: Place):
       const keys = variantsOf.get(p.name) ?? [];
       if (keys.length === 1) map(p.name, keys[0]);
       else if (keys.length === 0) fail(`${label} installs '${p.name}', which has no install variants`, at);
-      else fail(`${label} installs '${p.name}' without saying how (it has: ${keys.join(", ")}): call an installer with it (withBrew(…)) or it with one of its own ways`, at);
+      else fail(`${label} installs '${p.name}' without saying how (it has: ${keys.join(", ")}): call an installer with it (brewInstaller(…)) or it with one of its own ways`, at);
     }
   }
   const scripts: JSON[] = [];

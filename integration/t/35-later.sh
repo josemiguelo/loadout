@@ -7,8 +7,8 @@
 later_repo() {
     ts_root "$1" <<'TS'
 const coreProg = program("core-prog", {
-  canBeInstalled: [
-    withCustomSteps("manual", {
+  installWith: [
+    custom("manual", {
       installCommand: "echo core-prog >> order.log && touch core-prog.done",
       isInstalled: "test -f core-prog.done",
     }),
@@ -17,8 +17,8 @@ const coreProg = program("core-prog", {
 
 const laterProg = program("later-prog", {
   canWait: "a big download",
-  canBeInstalled: [
-    withCustomSteps("manual", {
+  installWith: [
+    custom("manual", {
       installCommand: "echo later-prog >> order.log && touch later-prog.done",
       isInstalled: "test -f later-prog.done",
     }),
@@ -83,13 +83,13 @@ ok "running setup again finishes what the later phase left"
 # --- a later program whose core dependency failed is skipped ---------------
 ts_root dep <<'TS'
 const base = program("base", {
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false", isInstalled: "test -f base.done" })],
+  installWith: [custom("manual", { installCommand: "false", isInstalled: "test -f base.done" })],
 });
 
 const big = program("big", {
   canWait: "large",
   dependsOn: [base],
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "touch big.done", isInstalled: "test -f big.done" })],
+  installWith: [custom("manual", { installCommand: "touch big.done", isInstalled: "test -f big.done" })],
 });
 
 machine("m1", { install: [base, big] });
@@ -108,7 +108,7 @@ ok "explain shows why a step is later"
 ts_root bad <<'TS'
 const slow = program("slow", {
   canWait: "slow",
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "true", isInstalled: "true" })],
+  installWith: [custom("manual", { installCommand: "true", isInstalled: "true" })],
 });
 
 const eager = script("eager", { runCommand: "true", runAfter: [slow] });

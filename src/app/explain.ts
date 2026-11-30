@@ -139,7 +139,7 @@ export async function explain(a: AppContext, names: readonly string[]): Promise<
       if (program.path.length > 0) add("searchPath", program.path.join(":") + "  (first on PATH for its commands)");
       if (program.tags.length > 0) add("tags", program.tags.join(", "));
       if (program.later !== "") add("canWait", program.later + "  (loadout machine new installs it after everything else)");
-      if (program.install.size === 0) add("canBeInstalled", "(none — not installable anywhere)");
+      if (program.install.size === 0) add("installWith", "(none — not installable anywhere)");
       const mappedKey = mapping.get(name);
       const isMapped = mappedKey !== undefined;
       for (const [key, variant] of program.install) {

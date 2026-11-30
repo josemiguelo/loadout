@@ -78,7 +78,7 @@ const quiet = installer("quiet", {
   upgradeCommand: "echo swept",
 });
 
-const alpha = program("alpha", { canBeInstalled: [quiet] });
+const alpha = program("alpha", { installWith: [quiet] });
 
 machine("m1", { install: [alpha] });
 TS
@@ -92,7 +92,7 @@ const quiet = installer("quiet", {
   upgradeCommand: "echo swept",
 });
 
-const alpha = program("alpha", { canBeInstalled: [quiet] });
+const alpha = program("alpha", { installWith: [quiet] });
 
 machine("m1", { install: [alpha] });
 TS
@@ -182,7 +182,7 @@ const quiet = installer("quiet", {
   upgradeCommand: "echo swept > the-tool-swept.txt",
 });
 
-const tpack = program("tpack", { canBeInstalled: [quiet] });
+const tpack = program("tpack", { installWith: [quiet] });
 
 outdated("tmux-plugins", {
   command: "echo 'tpack aaa1111 bbb2222 156 commit(s) behind'",
@@ -226,8 +226,8 @@ const fake = installer("fake", {
   versionRegex: /([0-9][0-9.]*)/,
 });
 
-const alpha = program("alpha", { canBeInstalled: [fake] });
-const beta = program("beta", { canBeInstalled: [fake] });
+const alpha = program("alpha", { installWith: [fake] });
+const beta = program("beta", { installWith: [fake] });
 
 machine("m1", { install: [alpha, beta] });
 TS
@@ -262,7 +262,7 @@ const hidden = installer("hidden", {
   needsSudo: true,
 });
 
-const gamma = program("gamma", { canBeInstalled: [hidden] });
+const gamma = program("gamma", { installWith: [hidden] });
 
 machine("m1", { install: [gamma] });
 TS
@@ -296,7 +296,7 @@ const asks = installer("asks", {
   upgradeCommand: "printf 'Ans\\167er me: '; read answer && echo \"answered-$answer\" > asked.txt",
 });
 
-const alpha = program("alpha", { canBeInstalled: [asks] });
+const alpha = program("alpha", { installWith: [asks] });
 
 machine("m1", { install: [alpha] });
 TS
@@ -335,7 +335,7 @@ fi
 # Programs answer at once; a script's check takes seconds. The programs row
 # must stop spinning with its answer while the scripts row still spins.
 ts_root prepo <<'TS'
-const fast = program("fast", { canBeInstalled: [withCustomSteps({ installCommand: "true", isInstalled: "true" })] });
+const fast = program("fast", { installWith: [custom({ installCommand: "true", isInstalled: "true" })] });
 
 const slow = script("slow", { runCommand: "true", checkCommand: "sleep 4" });
 

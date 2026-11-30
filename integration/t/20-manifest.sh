@@ -13,7 +13,7 @@ const faux = installer("faux", {
 });
 
 const tool = program("tool", {
-  canBeInstalled: [faux({ flavor: "vanilla" })],
+  installWith: [faux({ flavor: "vanilla" })],
 });
 
 machine("m1", { install: [tool] });
@@ -24,7 +24,7 @@ echo "$OUT" | grep -q "echo installing tool from vanilla" || fail "installer par
 ts_file paramrepo/programs/tool.loadout.ts <<'TS'
 const faux = installer("faux", { installerParams: ["flavor"], installCommand: "echo {flavor}" });
 
-const tool = program("tool", { canBeInstalled: [faux] });
+const tool = program("tool", { installWith: [faux] });
 
 machine("m1", { install: [tool] });
 TS
@@ -47,7 +47,7 @@ ts_file fparam/programs/tool/tool.loadout.ts <<'TS'
 import { copyin } from "../../root.loadout.ts";
 
 const tool = program("tool", {
-  canBeInstalled: [copyin({ src: repoFile("payload.txt") })],
+  installWith: [copyin({ src: repoFile("payload.txt") })],
 });
 
 machine("m1", { install: [tool] });
@@ -69,7 +69,7 @@ import { git } from "../root.loadout.ts";
 const splitprog = program("splitprog", {
   versionCommand: "git --version",
   versionRegex: /git version ([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false" })],
+  installWith: [custom("manual", { installCommand: "false" })],
 });
 
 machine("m3", { install: [git("manual"), splitprog] });
@@ -109,7 +109,7 @@ ts_file repo/programs/profiles.loadout.ts <<'TS'
 import { git } from "../root.loadout.ts";
 
 const a = profile("a", { install: [git("manual")] });
-const b = profile("b", { install: [withDnf(git)] });
+const b = profile("b", { install: [dnfInstaller(git)] });
 
 machine("m9", { extends: [a, b] });
 TS
@@ -120,7 +120,7 @@ ok "two profiles of one machine that disagree are a compile error"
 ts_file repo/programs/profiles.loadout.ts <<'TS'
 import { git } from "../root.loadout.ts";
 
-machine("m9", { install: [git("manual"), withDnf(git)] });
+machine("m9", { install: [git("manual"), dnfInstaller(git)] });
 TS
 OUT=$("$BIN" --repo repo repo compile 2>&1) && fail "a program installed twice must be refused"
 echo "$OUT" | grep -qE "^error: programs/profiles\.loadout\.ts:5,[0-9]+: machine 'm9' installs 'git' twice" || fail "the double mapping is named with its file, line and column: $OUT"
@@ -154,7 +154,7 @@ ts_root datarepo 'data: { omarchy: false, kitty: { opacity: 0.85 } }' <<'TS'
 export const git = program("git", {
   versionCommand: "git --version",
   versionRegex: /git version ([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false" })],
+  installWith: [custom("manual", { installCommand: "false" })],
 });
 TS
 ts_file datarepo/machines/machines.loadout.ts <<'TS'
@@ -199,10 +199,10 @@ ok "a script file that doesn't exist is caught at compile"
 ts_repo badmap
 ts_file badmap/programs/tool.loadout.ts <<'TS'
 const tool = program("tool", {
-  canBeInstalled: [withDnf({ installCommand: "sudo dnf install -y tool" })],
+  installWith: [dnfInstaller({ installCommand: "sudo dnf install -y tool" })],
 });
 
-machine("m1", { install: [withBrew(tool)] });
+machine("m1", { install: [brewInstaller(tool)] });
 TS
 OUT=$("$BIN" --repo badmap repo compile 2>&1) && fail "a variant the program lacks must fail the compile"
 echo "$OUT" | grep -q "machine 'm1' installs 'tool' via 'brew', but it can't be installed that way (it can via: dnf)" || fail "bad-mapping message: $OUT"
@@ -213,7 +213,7 @@ ts_root filerepo <<'TS'
 const filetool = program("filetool", {
   versionCommand: "test -f installed-marker.txt && echo filetool 1.0",
   versionRegex: /filetool ([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("script", { installCommand: runFile("scripts/install-filetool.sh", "install") })],
+  installWith: [custom("script", { installCommand: runFile("scripts/install-filetool.sh", "install") })],
 });
 
 machine("m1", { install: [filetool] });
@@ -237,8 +237,8 @@ ok "a file: install script deleted after compile is caught when the lock is read
 # runFile() works in check commands too.
 ts_root filerepo <<'TS'
 const filetool = program("filetool", {
-  canBeInstalled: [
-    withCustomSteps("script", {
+  installWith: [
+    custom("script", {
       installCommand: "true",
       versionCommand: runFile("scripts/check-filetool.sh"),
       versionRegex: /(done)/,
@@ -257,7 +257,7 @@ ok "file: works in check commands"
 # --- a yes/no check: installed, no version ----------------------------------
 ts_root yesno <<'TS'
 const setupThing = program("setup-thing", {
-  canBeInstalled: [withCustomSteps({ module: () => import("./setup-thing.ts") })],
+  installWith: [custom({ module: () => import("./setup-thing.ts") })],
 });
 
 machine("m1", { install: [setupThing] });
@@ -313,7 +313,7 @@ ts_root custom <<'TS'
 const git = program("git", {
   versionCommand: "git --version",
   versionRegex: /git version ([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false" })],
+  installWith: [custom("manual", { installCommand: "false" })],
 });
 
 machine("m1", { install: [git] });
@@ -329,26 +329,26 @@ ok "state goes where the repo says"
 # --- compile warns about what no machine uses -------------------------------
 ts_repo unused
 ts_file unused/programs/tools.loadout.ts <<'TS'
-const tool = program("tool", { canBeInstalled: [withDnf, withBrew] });
+const tool = program("tool", { installWith: [dnfInstaller, brewInstaller] });
 
-program("orphan", { canBeInstalled: [withDnf] });
+program("orphan", { installWith: [dnfInstaller] });
 
-const jq = program("jq", { canBeInstalled: [withBrew] });
+const jq = program("jq", { installWith: [brewInstaller] });
 
-machine("m1", { install: [withDnf(tool), jq] });
+machine("m1", { install: [dnfInstaller(tool), jq] });
 TS
 OUT=$("$BIN" --repo unused repo compile 2>&1) || fail "warnings don't fail the compile: $OUT"
 echo "$OUT" | grep -q "wrote loadout.lock.json" || fail "the lock is written anyway: $OUT"
 echo "$OUT" | grep -q "program 'orphan' isn't installed on any machine" || fail "an unused program is named: $OUT"
 echo "$OUT" | grep -q "program 'tool': machine 'm1' installs other programs via 'brew', but not tool" || fail "an unpicked way through an installer in use is named: $OUT"
 ts_file unused/programs/tools.loadout.ts <<'TS'
-const tool = program("tool", { canBeInstalled: [withDnf, withBrew({ keepUnused: "for macOS" })] });
+const tool = program("tool", { installWith: [dnfInstaller, brewInstaller({ keepUnused: "for macOS" })] });
 
-const orphan = program("orphan", { keepUnused: "for later", canBeInstalled: [withDnf] });
+const orphan = program("orphan", { keepUnused: "for later", installWith: [dnfInstaller] });
 
-const jq = program("jq", { canBeInstalled: [withBrew] });
+const jq = program("jq", { installWith: [brewInstaller] });
 
-machine("m1", { install: [withDnf(tool, orphan), jq] });
+machine("m1", { install: [dnfInstaller(tool, orphan), jq] });
 TS
 OUT=$("$BIN" --repo unused repo compile 2>&1) || fail "spare marks compile: $OUT"
 echo "$OUT" | grep -q "tool" && fail "a spare variant isn't warned about: $OUT"

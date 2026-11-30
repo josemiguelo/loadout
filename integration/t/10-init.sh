@@ -119,7 +119,7 @@ printf 'export const fdDescription = "find files";\n' > repo/programs/lib/fd.ts
 ts_file repo/programs/fd.loadout.ts <<'TS'
 import { fdDescription } from "./lib/fd.ts";
 
-program("fd", { description: fdDescription, canBeInstalled: [withDnf], keepUnused: "an example" });
+program("fd", { description: fdDescription, installWith: [dnfInstaller], keepUnused: "an example" });
 TS
 "$BIN" --repo repo repo compile >/dev/null || fail "a manifest importing a helper compiles"
 grep -q '"programs/lib/fd.ts"' repo/loadout.lock.json || fail "the helper is among the lock's sources"
@@ -152,7 +152,7 @@ echo "$OUT" | grep -q "built-in" || fail "installers marks built-ins"
 OUT=$("$BIN" --repo repo installer list dnf)
 echo "$OUT" | grep -q "rpm -q {packageName}" || fail "installers <name> shows the definition"
 "$BIN" --repo repo installer list ghost-installer >/dev/null 2>&1 && fail "unknown installer should fail" || true
-# The scaffold declares no installers, yet `install: [withDnf, …]` resolves against the library.
+# The scaffold declares no installers, yet `install: [dnfInstaller, …]` resolves against the library.
 OUT=$("$BIN" --repo repo program explain ripgrep)
 echo "$OUT" | grep -q "sudo dnf install -y ripgrep" || fail "via resolves to a built-in installer"
 echo "$OUT" | grep -q "installer: dnf (built-in)" || fail "explain marks a built-in installer"
@@ -179,10 +179,10 @@ OUT=$("$BIN" --repo kid repo compile 2>&1) || fail "the child scaffold compiles 
 grep -q '"parent": {' kid/loadout.lock.json || fail "and its lock names the parent"
 # Its machine imports the parent's declarations through parent/….
 cat > kid/machines/kidbox.loadout.ts <<'TS'
-import { machine, withDnf } from "loadout";
+import { dnfInstaller, machine } from "loadout";
 import { ripgrep } from "parent/programs/cli.loadout.ts";
 
-machine("kidbox", { install: [withDnf(ripgrep)] });
+machine("kidbox", { install: [dnfInstaller(ripgrep)] });
 TS
 OUT=$("$BIN" --repo kid repo compile 2>&1) || fail "a child machine importing from parent/… compiles: $OUT"
 "$BIN" --repo kid --machine kidbox program explain ripgrep | grep -qE "installCommand\.dnf +sudo dnf install -y ripgrep .*<- kidbox" || fail "the child installs the parent's program"
@@ -199,7 +199,7 @@ ok "init --parent --configs scaffolds a child laid out where files land"
 # A file include()'s globs pick up that the lock has never seen makes it
 # stale, like an edit: status must not read a lock that misses it.
 ts_file repo/programs/fd.loadout.ts <<'TS'
-program("fd", { canBeInstalled: [withDnf], keepUnused: "an example" });
+program("fd", { installWith: [dnfInstaller], keepUnused: "an example" });
 TS
 OUT=$("$BIN" --repo repo --machine m1 machine status 2>&1) && fail "a manifest the lock hasn't seen must be refused: $OUT"
 echo "$OUT" | grep -q "the manifests changed since loadout.lock.json was written — run: loadout repo compile" || fail "the stale lock is named: $OUT"

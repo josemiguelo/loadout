@@ -6,10 +6,10 @@
 
 declare module "loadout" {
   /**
-   * An installer, named for how it reads in `install`: as it is in a program
-   * (`canBeInstalled: [withBrew]`), called with what that program's package needs
-   * (`withOmarchy({ packageName: "mise-bin" })`, `withBrewTap({ tap: "hashicorp/tap" })`),
-   * and called with programs in a machine (`withBrew(just, vim)`).
+   * An installer, read after `installWith`: as it is in a program
+   * (`installWith: [brewInstaller]`), called with what that program's package needs
+   * (`omarchyInstaller({ packageName: "mise-bin" })`, `brewTap({ tap: "hashicorp/tap" })`),
+   * and called with programs in a machine (`brewInstaller(just, vim)`).
    */
   export type Installer<Param extends string = never> = {
     (settings: VariantSpec & {
@@ -21,7 +21,7 @@ declare module "loadout" {
     readonly kind: "installer";
     readonly name: string;
   };
-  /** Called in a machine with one of its `withCustomSteps()` ways to install: `setupBrew("linux")`. */
+  /** Called in a machine with one of its `custom()` ways to install: `setupBrew("linux")`. */
   export type Program<Way extends string = never> = {
     (way: Way): ProgramVariant;
     readonly kind: "program";
@@ -49,7 +49,7 @@ declare module "loadout" {
     readonly script: Script;
     readonly options?: unknown;
   };
-  /** Programs with an installer, in a machine: `withOmarchy(curl, git)`. */
+  /** Programs with an installer, in a machine: `omarchyInstaller(curl, git)`. */
   export type ProgramsWith = {
     readonly kind: "programs-with";
     readonly installer: {
@@ -60,16 +60,16 @@ declare module "loadout" {
   /** One, or a list of them, nested as deep as shared lists nest: flattened wherever it's read. */
   export type Many<T> = T | readonly Many<T>[];
   /** The built-in installers: shipped with loadout, `loadout installer list` lists them. */
-  export const withApt: Installer<never>;
-  export const withBrew: Installer<never>;
-  export const withBrewCask: Installer<never>;
-  export const withDnf: Installer<never>;
-  export const withDnfCopr: Installer<"copr">;
-  export const withDnfRepo: Installer<"repofile">;
-  export const withFlatpak: Installer<never>;
-  export const withOmarchy: Installer<never>;
-  export const withOmarchyAur: Installer<never>;
-  export const withPacman: Installer<never>;
+  export const aptInstaller: Installer<never>;
+  export const brewInstaller: Installer<never>;
+  export const brewCaskInstaller: Installer<never>;
+  export const dnfInstaller: Installer<never>;
+  export const dnfCoprInstaller: Installer<"copr">;
+  export const dnfRepoInstaller: Installer<"repofile">;
+  export const flatpakInstaller: Installer<never>;
+  export const omarchyInstaller: Installer<never>;
+  export const omarchyAurInstaller: Installer<never>;
+  export const pacmanInstaller: Installer<never>;
   type Place = {
     file: string;
     line: string;
@@ -82,12 +82,12 @@ declare module "loadout" {
    * `#!` line names.
    */
   export function runFile(path: string, ...args: string[]): string;
-  /** A repo file as an installer param's value: `withDnfRepo({ repofile: repoFile("x.repo") })`, from the declaring file's folder. */
+  /** A repo file as an installer param's value: `dnfRepoInstaller({ repofile: repoFile("x.repo") })`, from the declaring file's folder. */
   export const repoFile: (path: string) => string;
   export type InstallerSpec<Param extends string = string> = {
     /** The binary that must be there for it to work. */
     neededBinary?: string;
-    /** What a program calls it with, besides the settings every installer takes (`withBrewTap({ tap: "…" })`); `{tap}` in the commands. */
+    /** What a program calls it with, besides the settings every installer takes (`brewTap({ tap: "…" })`); `{tap}` in the commands. */
     installerParams?: readonly Param[];
     /** Installs `{packageName}`. */
     installCommand?: string;
@@ -136,7 +136,7 @@ declare module "loadout" {
     /** Why it stays although nothing uses it. */
     keepUnused?: string;
   };
-  /** One way a program is installed; Way is its name when it's a `withCustomSteps()` one. */
+  /** One way a program is installed; Way is its name when it's a `custom()` one. */
   export type VariantEntry<Way extends string = string> = {
     readonly kind: "variant";
     readonly key: string;
@@ -146,19 +146,19 @@ declare module "loadout" {
     readonly at: Place;
     readonly way?: Way;
   };
-  /** Its own way to install (`withCustomSteps("linux", {...})`); named "custom" when unnamed. */
-  export function withCustomSteps<const Way extends string>(name: Way, spec: VariantSpec): VariantEntry<Way>;
-  export function withCustomSteps(spec: VariantSpec): VariantEntry<"custom">;
-  /** A way to install in a program: an installer that needs nothing said, one called with settings, or `withCustomSteps()`. */
+  /** Its own way to install (`custom("linux", {...})`); named "custom" when unnamed. */
+  export function custom<const Way extends string>(name: Way, spec: VariantSpec): VariantEntry<Way>;
+  export function custom(spec: VariantSpec): VariantEntry<"custom">;
+  /** A way to install in a program: an installer that needs nothing said, one called with settings, or `custom()`. */
   type Way = Installer<never> | VariantEntry;
-  /** The names of the `withCustomSteps()` ways among W. */
+  /** The names of the `custom()` ways among W. */
   type CustomName<W> = W extends VariantEntry<infer N> ? N : never;
   export type ProgramSpec<W extends Way = Way> = {
     description?: string;
     tags?: string[];
     dependsOn?: Many<Program>;
-    /** Its ways to install, in order: `withBrew`, `withOmarchy({ packageName: "…" })`, `withCustomSteps(…)`. */
-    canBeInstalled: W[];
+    /** Its ways to install, in order: `brewInstaller`, `omarchyInstaller({ packageName: "…" })`, `custom(…)`. */
+    installWith: W[];
     /** A command printing the version, for every way to install that has no check of its own. */
     versionCommand?: string;
     /** Reads the version, as its first group, from what versionCommand prints. */
@@ -292,7 +292,7 @@ declare module "loadout" {
     extends?: Many<Profile>;
     /** Its settings, over the profiles' and the schema's defaults. */
     data?: DeepPartial<Data>;
-    /** Programs by their only way to install, by a named one (`setupBrew("linux")`), or with an installer (`withBrew(just, vim)`). */
+    /** Programs by their only way to install, by a named one (`setupBrew("linux")`), or with an installer (`brewInstaller(just, vim)`). */
     install?: Many<Program | ProgramVariant | ProgramsWith>;
     /** Scripts it runs: as they are, called with options (`t2ChargeLimit({ limit: 90 })`); lists are flattened. */
     run?: Many<RunEntry>;

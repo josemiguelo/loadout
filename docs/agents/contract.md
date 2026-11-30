@@ -4,7 +4,7 @@ Explicit user decisions; don't "improve" them away.
 
 1. **No package-manager auto-detection, no `--pm` flag or env override.**
    The only source of variant choice is the machine and the profiles it
-   extends (`withDnf(curl)` in its `install` names a program's variant
+   extends (`dnfInstaller(curl)` in its `install` names a program's variant
    key).
 2. **Mapping = membership + strict fail-fast resolution.** A program a
    machine doesn't install is not in its loadout: converge skips it, status
@@ -13,7 +13,7 @@ Explicit user decisions; don't "improve" them away.
      profile, or one `machines.loadout.ts`): `profile("name", { … })` and
      `machine("hostname", { … })`, each with two verbs. `install: [...]`
      takes programs with exactly ONE variant (more is a compile error
-     naming them: no choosing for you), named variants (`setupBrew("linux")`) and `withBrew(programs…)`, which maps each program
+     naming them: no choosing for you), named variants (`setupBrew("linux")`) and `brewInstaller(programs…)`, which maps each program
      to that installer's variant, mixed. `run: [...]` opts scripts
      in, `x` or with options `x({ … })`; Lists of
      references are flattened, so a shared list sits in either. A program
@@ -118,7 +118,7 @@ Explicit user decisions; don't "improve" them away.
    folders first on PATH (`ScriptStep.path`, set by `ForMachine`), so a
    script's interpreter is found where its program put it (bun from brew
    on a fresh Mac) before any shell profile adds that folder. A variant's param value
-   given as `repoFile("repos/x.repo")` (`withDnfRepo({ repofile: repoFile(…) })`) is a
+   given as `repoFile("repos/x.repo")` (`dnfRepoInstaller({ repofile: repoFile(…) })`) is a
    path too, relative to the program's directory and validated the same
    way; it is substituted as `$LOADOUT_REPO/<repo path>` because the
    installer pattern it lands in runs in the installer's directory.
@@ -157,7 +157,7 @@ Explicit user decisions; don't "improve" them away.
    transitively. A program's dependencies (`dependenciesOf`) are
    its own `depends_on`, the mapped variant's (a COPR's dnf-plugins-core
    never lands on a pacman machine), and what the variant's INSTALLER
-   `requires` of everything it installs (`withBrew.needs(setupBrew)`; the required program is exempt from its own
+   `requires` of everything it installs (`brewInstaller.needs(setupBrew)`; the required program is exempt from its own
    installer's rule). Validation and cycle detection count every variant's
    edges. An install whose dependency failed (or was itself skipped) is
    skipped, not tried (`InstallOutcome.skippedFor`), and counts as a
@@ -252,16 +252,16 @@ Explicit user decisions; don't "improve" them away.
     `explain`/`installer list` label `(built-in)` vs `(repo)`. `x.needs(programs…)` adds to any installer, built-ins included, without
     redefining it. Knowledge, never detection: nothing probes the machine
     to pick an installer.
-    A program lists its variants in `canBeInstalled: [...]`: an installer as it
-    is (`withBrew`), `withBrew({ packageName: "vim" })` for one configured where it's
-    named (`withDnfCopr({ copr: "x/y" })`, `withDnf({
+    A program lists its variants in `installWith: [...]`: an installer as it
+    is (`brewInstaller`), `brewInstaller({ packageName: "vim" })` for one configured where it's
+    named (`dnfCoprInstaller({ copr: "x/y" })`, `dnfInstaller({
     module: () => import("./x.ts") })`), so a variant never reads like a command being
-    run, and `withCustomSteps("linux", { … })`, the variant with no installer: a
-    command of its own (`withCustomSteps({ … })` is named "custom", for a program
+    run, and `custom("linux", { … })`, the variant with no installer: a
+    command of its own (`custom({ … })` is named "custom", for a program
     with one). Naming an installer twice is an error, so there is no hidden
     merge. Variants keep their order. Every field is optional and defaults from the installer;
     `pkg` defaults to the program name. An installer may declare `installerParams:
-    ["copr"]`: values a variant supplies (`withDnfCopr({ copr: … })`),
+    ["copr"]`: values a variant supplies (`dnfCoprInstaller({ copr: … })`),
     substituted like `{packageName}`. All declared, never inferred: a missing param
     or an undeclared one is an error, so an unsubstituted `{placeholder}`
     never reaches a shell.

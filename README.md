@@ -69,7 +69,7 @@ TypeScript scripts run with.
   fix.
 - **Mechanics ship with the tool; intent lives in your repo.** dnf, apt,
   pacman, omarchy, omarchy-aur, brew, brew-cask and flatpak are built in,
-  so `canBeInstalled: [withDnf]` works in an empty repo. `loadout installer list` shows
+  so `installWith: [dnfInstaller]` works in an empty repo. `loadout installer list` shows
   them, and an installer of your own with the same name replaces one.
 
 ## Commands
@@ -121,18 +121,18 @@ $ loadout machine sync                               # publish (after adding a g
 
 ```ts
 // programs/cli.loadout.ts
-import { program, withBrew, withDnf, withPacman } from "loadout";
+import { brewInstaller, dnfInstaller, pacmanInstaller, program } from "loadout";
 
 export const ripgrep = program("ripgrep", {
   description: "fast grep",
-  canBeInstalled: [withDnf, withPacman, withBrew],
+  installWith: [dnfInstaller, pacmanInstaller, brewInstaller],
 });
 
 // machines/machines.loadout.ts
-import { machine, withDnf } from "loadout";
+import { dnfInstaller, machine } from "loadout";
 import { ripgrep } from "../programs/cli.loadout.ts";
 
-machine("laptop", { install: [withDnf(ripgrep)] });
+machine("laptop", { install: [dnfInstaller(ripgrep)] });
 ```
 
 ## Editor support

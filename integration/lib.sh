@@ -19,7 +19,7 @@ new_work() { mktemp -d -p "$WORK"; }
 # What every fragment ts_file writes imports from the SDK: fixtures use these
 # names as they are and never import "loadout" themselves (a second import of
 # one name is a syntax error).
-TS_PRELUDE='import { installer, machine, outdated, profile, program, repoFile, runFile, script, withApt, withBrew, withBrewCask, withCustomSteps, withDnf, withDnfCopr, withDnfRepo, withFlatpak, withOmarchy, withOmarchyAur, withPacman } from "loadout";'
+TS_PRELUDE='import { aptInstaller, brewCaskInstaller, brewInstaller, custom, dnfCoprInstaller, dnfInstaller, dnfRepoInstaller, flatpakInstaller, installer, machine, omarchyAurInstaller, omarchyInstaller, outdated, pacmanInstaller, profile, program, repoFile, runFile, script } from "loadout";'
 
 # stdin as the fragment <path>, after TS_PRELUDE.
 ts_file() {
@@ -96,9 +96,9 @@ basic_repo() {
 export const git = program("git", {
   versionCommand: "git --version",
   versionRegex: /git version ([0-9.]+)/,
-  canBeInstalled: [
-    withDnf({ installCommand: "sudo dnf install -y git" }),
-    withCustomSteps("manual", { installCommand: "echo install git yourself && false" }),
+  installWith: [
+    dnfInstaller({ installCommand: "sudo dnf install -y git" }),
+    custom("manual", { installCommand: "echo install git yourself && false" }),
   ],
 });
 
@@ -159,7 +159,7 @@ const fake = installer("fake", {
   versionRegex: /mytool ([0-9.]+)/,
 });
 
-const mytool = program("mytool", { canBeInstalled: [fake] });
+const mytool = program("mytool", { installWith: [fake] });
 
 const healthy = script("healthy", { runCommand: "true", checkCommand: "true" });
 

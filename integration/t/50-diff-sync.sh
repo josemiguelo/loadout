@@ -14,7 +14,7 @@ import { git, marker } from "../root.loadout.ts";
 const missing = program("definitely-not-installed-xyz", {
   versionCommand: "definitely-not-installed-xyz --version",
   versionRegex: /([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "false" })],
+  installWith: [custom("manual", { installCommand: "false" })],
 });
 
 machine("m1", {

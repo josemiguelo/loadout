@@ -37,7 +37,7 @@ repo({
   data: { git: { email: "" }, gui: false, fonts: [] as string[] },
 });
 `,
-  "programs/cli.loadout.ts": `import { installer, program, runFile, withBrew, withCustomSteps, withDnf, withOmarchy } from "loadout";
+  "programs/cli.loadout.ts": `import { brewInstaller, custom, dnfInstaller, installer, omarchyInstaller, program, runFile } from "loadout";
 
 export const mise = installer("mise", {
   neededBinary: "mise",
@@ -46,12 +46,12 @@ export const mise = installer("mise", {
   allOutdatedCommand: runFile(".loadout/mise.ts"),
 });
 
-export const curl = program("curl", { canBeInstalled: [withDnf, withOmarchy, withBrew] });
+export const curl = program("curl", { installWith: [dnfInstaller, omarchyInstaller, brewInstaller] });
 
 export const ripgrep = program("ripgrep", {
   description: "fast grep",
   dependsOn: [curl],
-  canBeInstalled: [withDnf({ packageName: "ripgrep" }), mise({ tool: "ripgrep" }), withCustomSteps({ installCommand: "true", isInstalled: "rg" })],
+  installWith: [dnfInstaller({ packageName: "ripgrep" }), mise({ tool: "ripgrep" }), custom({ installCommand: "true", isInstalled: "rg" })],
   versionCommand: "rg --version",
   versionRegex: /ripgrep ([0-9.]+)/,
 });
@@ -75,7 +75,7 @@ export const markerHello = marker({ name: "hello" });
 
 outdated("pins", { command: runFile("pins.sh") });
 `,
-  "machines/machines.loadout.ts": `import { machine, profile, withDnf } from "loadout";
+  "machines/machines.loadout.ts": `import { dnfInstaller, machine, profile } from "loadout";
 import { curl, ripgrep } from "../programs/cli.loadout.ts";
 import { keyboard, limit, markerHello } from "../maintenance/scripts.loadout.ts";
 
@@ -85,7 +85,7 @@ export const base = profile<Data>("base", { install: [curl], data: { gui: false 
 
 machine<Data>("box", {
   extends: [base],
-  install: [withDnf(ripgrep), ripgrep("custom")],
+  install: [dnfInstaller(ripgrep), ripgrep("custom")],
   run: [markerHello, keyboard, limit({ percent: 90 })],
   data: { git: { email: "me@example.com" } },
 });
@@ -126,7 +126,7 @@ test("loadout.d.ts is what the SDK sources emit now (bun run sdk-types rewrites 
 });
 
 test("doc comments reach the types, for the editor's hover", () => {
-  expect(types).toContain("/** The built-in installers: shipped with loadout, `loadout installer list` lists them. */\n  export const withApt: Installer<never>;");
+  expect(types).toContain("/** The built-in installers: shipped with loadout, `loadout installer list` lists them. */\n  export const aptInstaller: Installer<never>;");
   expect(types).toMatch(/\/\*\*\n {3}\* A script a manifest runs as a command/);
 });
 
@@ -166,7 +166,7 @@ test("a repo type-checks against node_modules/@types/loadout alone, and a wrong 
     ...fixture,
     ...typesPackage,
     "programs/wrong.loadout.ts":
-      'import { machine, program, withBrew } from "loadout";\nimport { curl, mise, ripgrep } from "./cli.loadout.ts";\nripgrep("linux");\ncurl("brew");\nprogram("a", { install: [mise] });\nmise({ packageName: "x" });\nwithBrew({ tool: "x" });\nmachine("m", { install: [withBrew] });\n',
+      'import { brewInstaller, machine, program } from "loadout";\nimport { curl, mise, ripgrep } from "./cli.loadout.ts";\nripgrep("linux");\ncurl("brew");\nprogram("a", { install: [mise] });\nmise({ packageName: "x" });\nwithBrew({ tool: "x" });\nmachine("m", { install: [brewInstaller] });\n',
   });
   for (const line of [3, 4, 5, 6, 7, 8]) expect(installers.out).toMatch(new RegExp(`programs/wrong\\.loadout\\.ts\\(${line},\\d+\\): error`));
   const none = typeCheck(fixture);

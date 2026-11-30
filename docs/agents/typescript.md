@@ -81,10 +81,10 @@
 - **House style** (the dotfiles, `init`'s scaffolds, the docs): the
   name is the first argument (`program("ripgrep", …)`), the export its
   camelCase (`export const gitDelta = program("git-delta", …)`);
-  `description` first; `canBeInstalled` lists the variants in the order they're
+  `description` first; `installWith` lists the variants in the order they're
   tried to read (installers as they are, called when one needs a setting,
-  `withCustomSteps()`); a machine's `install` groups programs by installer with
-  `withBrew(...)`; a comment about an entry sits above it; a
+  `custom()`); a machine's `install` groups programs by installer with
+  `brewInstaller(...)`; a comment about an entry sits above it; a
   blank line between declarations.
 - **Compile warns about what no machine uses** (compile/unused.ts): a
   profile no machine extends, a program none installs (dependencies

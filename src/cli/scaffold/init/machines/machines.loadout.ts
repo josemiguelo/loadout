@@ -3,10 +3,10 @@
 // it names.
 import { machine } from "loadout";
 import type { Data } from "./data.ts";
-// import { withDnf } from "loadout";
+// import { dnfInstaller } from "loadout";
 // import { ripgrep } from "../programs/cli.loadout.ts";
 
 machine<Data>("{{.Hostname}}", {
   // Pick how this machine installs ripgrep, then uncomment (and the imports):
-  // install: [withDnf(ripgrep)],
+  // install: [dnfInstaller(ripgrep)],
 });

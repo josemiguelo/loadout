@@ -5,9 +5,9 @@
 // install it; a machine picks one. `loadout program explain ripgrep` shows what it
 // resolves to. Paths a file names (scripts, `runFile()` commands) are
 // relative to its folder.
-import { program, withApt, withBrew, withDnf, withPacman } from "loadout";
+import { aptInstaller, brewInstaller, dnfInstaller, pacmanInstaller, program } from "loadout";
 
 export const ripgrep = program("ripgrep", {
   description: "fast grep",
-  canBeInstalled: [withDnf, withApt, withPacman, withBrew],
+  installWith: [dnfInstaller, aptInstaller, pacmanInstaller, brewInstaller],
 });

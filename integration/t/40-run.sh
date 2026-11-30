@@ -96,8 +96,8 @@ printf '#!/bin/sh\necho "fakeinterp: $*" >> "$LOADOUT_FRAGMENT_DIR/ran.txt"\n[ "
 chmod +x "$TOOLS/loadout-test-interp"
 ts_file interp/maintenance/interp.loadout.ts <<TS
 export const interp = program("interp", {
-  canBeInstalled: [
-    withCustomSteps({
+  installWith: [
+    custom({
       installCommand: "false",
       isInstalled: "test -x $TOOLS/loadout-test-interp",
       addsToPath: { "loadout-test-interp": "$TOOLS" },

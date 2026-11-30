@@ -33,10 +33,10 @@ import { whereChild } from "../root.loadout.ts";
 const worktool = program("worktool", {
   versionCommand: "echo worktool 1.0",
   versionRegex: /worktool ([0-9.]+)/,
-  canBeInstalled: [withCustomSteps("manual", { installCommand: "true" })],
+  installWith: [custom("manual", { installCommand: "true" })],
 });
 
-program("forgotten", { canBeInstalled: [withCustomSteps("manual", { installCommand: "true" })] });
+program("forgotten", { installWith: [custom("manual", { installCommand: "true" })] });
 
 machine("work", {
   install: [git("manual"), worktool],
@@ -97,7 +97,7 @@ ok "a parent edit, a stale parent lock and a missing parent are each refused by 
 # --- one name, two repos ------------------------------------------------------
 cat >> work/machines/work.loadout.ts <<'TS'
 
-program("git", { canBeInstalled: [withCustomSteps("manual", { installCommand: "true" })] });
+program("git", { installWith: [custom("manual", { installCommand: "true" })] });
 TS
 OUT=$("$BIN" --repo work repo compile 2>&1) && fail "a name both repos declare must be refused"
 echo "$OUT" | grep -q "^error: machines/work.loadout.ts:[0-9]*,[0-9]*: program 'git' is declared twice; first at \.\./dots/root.loadout.ts:[0-9]*,[0-9]*" ||

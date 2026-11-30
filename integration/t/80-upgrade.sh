@@ -22,9 +22,9 @@ const byhand = installer("byhand", {
   versionRegex: /([0-9.]+)/,
 });
 
-const alpha = program("alpha", { canBeInstalled: [pm] });
-const bravo = program("bravo", { canBeInstalled: [pmExtra] });
-const charlie = program("charlie", { canBeInstalled: [byhand] });
+const alpha = program("alpha", { installWith: [pm] });
+const bravo = program("bravo", { installWith: [pmExtra] });
+const charlie = program("charlie", { installWith: [byhand] });
 
 machine("m1", { install: [alpha, bravo, charlie] });
 TS
@@ -54,7 +54,7 @@ const pm = installer("pm", {
   versionRegex: /([0-9.]+)/,
 });
 
-const alpha = program("alpha", { canBeInstalled: [pm] });
+const alpha = program("alpha", { installWith: [pm] });
 
 outdated("plugins", {
   command: "echo 'tpack aaa bbb'",
