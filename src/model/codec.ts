@@ -80,7 +80,6 @@ export function manifestToJSON(m: Manifest): JSONObject {
   if (m.scripts.size > 0) w.any("scripts", objectsOf(m.scripts, scriptToJSON));
   if (m.machines.size > 0) w.any("machines", objectsOf(m.machines, machineToJSON));
   if (m.outdated.size > 0) w.any("outdated", objectsOf(m.outdated, outdatedToJSON));
-  w.list("builtinInstallers", m.builtinInstallers);
   w.data("data", m.data);
   return w.obj;
 }
@@ -446,7 +445,8 @@ export function readManifest(v: JSONValue | undefined, path: string, errs: Errs)
   m.scripts = r.map("scripts", readScript);
   m.machines = r.map("machines", readMachine);
   m.outdated = r.map("outdated", readOutdated);
-  m.builtinInstallers = [...new Set(r.list("builtinInstallers"))];
+  // Locks from loadouts that shipped installers name them: read, and dropped.
+  r.list("builtinInstallers");
   m.data = r.data("data");
   r.done();
   return m;

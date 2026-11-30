@@ -19,12 +19,43 @@ new_work() { mktemp -d -p "$WORK"; }
 # What every fragment ts_file writes imports from the SDK: fixtures use these
 # names as they are and never import "loadout" themselves (a second import of
 # one name is a syntax error).
-TS_PRELUDE='import { aptInstaller, brewCaskInstaller, brewInstaller, custom, dnfCoprInstaller, dnfInstaller, dnfRepoInstaller, flatpakInstaller, installer, machine, omarchyAurInstaller, omarchyInstaller, outdated, pacmanInstaller, profile, program, repoFile, runFile, script } from "loadout";'
+TS_PRELUDE='import { custom, installer, machine, outdated, profile, program, repoFile, runFile, script } from "loadout";'
 
-# stdin as the fragment <path>, after TS_PRELUDE.
+# stdin as the fragment <path>, after TS_PRELUDE. loadout ships no installer:
+# a fragment naming dnfInstaller or brewInstaller gets it imported, on the
+# prelude's line (a refusal's line number stays the one a test counts), from a
+# stand-in ts_installer writes into the repo.
 ts_file() {
     mkdir -p "$(dirname "$1")"
-    { printf '%s\n\n' "$TS_PRELUDE"; cat; } > "$1"
+    _body=$(cat)
+    _imports=
+    for _name in dnf brew; do
+        case "$_body" in *"${_name}Installer"*) ;; *) continue ;; esac
+        _up=$(dirname "$1")
+        _rel=.
+        while [ ! -f "$_up/loadout.ts" ] && [ "$_up" != "$(dirname "$_up")" ]; do
+            _up=$(dirname "$_up")
+            _rel=$_rel/..
+        done
+        ts_installer "$_up" "$_name"
+        _imports="$_imports import { ${_name}Installer } from \"$_rel/test-installers/$_name.ts\";"
+    done
+    printf '%s%s\n\n%s\n' "$TS_PRELUDE" "$_imports" "$_body" > "$1"
+}
+
+# The stand-in installer <name> (dnf or brew) of the repo <dir>, exported as
+# <name>Installer from <dir>/test-installers/<name>.ts.
+ts_installer() {
+    mkdir -p "$1/test-installers"
+    case "$2" in
+    dnf) _install="sudo dnf install -y {packageName}" _check="rpm -q {packageName}" ;;
+    brew) _install="brew install {packageName}" _check="brew list --versions {packageName}" ;;
+    esac
+    cat > "$1/test-installers/$2.ts" <<TS
+import { installer } from "loadout";
+
+export const ${2}Installer = installer("$2", { neededBinary: "$2", installCommand: "$_install", checkCommand: "$_check" });
+TS
 }
 
 # The repo <dir>: tsconfig.json (the SDKs' types are the

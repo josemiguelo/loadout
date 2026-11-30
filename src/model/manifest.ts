@@ -38,12 +38,6 @@ export interface Manifest {
    * conceptually the first of these, hardcoded.
    */
   outdated: Map<string, OutdatedSource>;
-  /**
-   * builtinInstallers says which of installers came from installerLibrary
-   * rather than the repo — provenance for `explain`/`installer list`, never
-   * behavior.
-   */
-  builtinInstallers: string[];
   /** data is every per-machine data key with its default. */
   data: JSONObject;
   /**
@@ -65,7 +59,6 @@ export function newManifest(m: Partial<Manifest> = {}): Manifest {
     scripts: new Map(),
     machines: new Map(),
     outdated: new Map(),
-    builtinInstallers: [],
     data: new Map(),
     toolPaths: new Map(),
     ...m,

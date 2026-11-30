@@ -147,12 +147,11 @@ export async function explain(a: AppContext, names: readonly string[]): Promise<
         let installer = "";
         if (variant.installer !== undefined) installer = variant.installer;
         else if (manifest.installers.has(key)) installer = key;
-        // Where the mechanics came from: loadout's library or this repo.
+        // Which repo declares the installer: this one or its parent.
         let via = "";
         if (installer !== "") {
           let origin = "repo";
-          if (manifest.builtinInstallers.includes(installer)) origin = "built-in";
-          else if (isParentOrigin(manifest.installers.get(installer)?.origin ?? "")) origin = "parent " + parentName;
+          if (isParentOrigin(manifest.installers.get(installer)?.origin ?? "")) origin = "parent " + parentName;
           via = "  [installer: " + installer + " (" + origin + ")]";
         }
         const command = resolved.command ?? "null";

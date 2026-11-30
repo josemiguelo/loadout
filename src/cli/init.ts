@@ -192,10 +192,12 @@ export async function initRepo(a: AppContext, root: string, configs: boolean): P
   const files = renderScaffold(kind, { hostname: a.detectSystem().machine, parentName: "", parentPath: "", parentImport: "" });
   writeScaffold(root, files);
   let example = "programs/cli.loadout.ts";
-  let parts = ["loadout.ts", "programs/", "maintenance/"];
+  let parts = ["loadout.ts", "installers/", "programs/", "maintenance/"];
+  let installers = "installers/";
   if (configs) {
     example = "loadouts/private_dot_config/.ripgrep.loadout.ts";
     parts = ["loadout.ts", "loadouts/ (chezmoi's source)"];
+    installers = "loadouts/.installers/";
   }
   parts.push("machines/ (machines.loadout.ts, data.ts, state/)", "tsconfig.json");
   echo("Created " + root + ": " + parts.join(", "));
@@ -212,6 +214,7 @@ export async function initRepo(a: AppContext, root: string, configs: boolean): P
   echo(Style.header("Next steps:"));
   echo("  1. Open " + root + " in your editor (bun install there gives it bun's types) and add");
   echo("     programs and scripts (*.loadout.ts files, beside " + example + ")");
+  echo("     (" + installers + " says how each package manager works: copy one to add another)");
   if (configs) {
     echo("     (a tool's file sits where its files land; what lands outside your home");
     echo("     in loadouts/.etc/<concern>/, like loadouts/.etc/dnf/)");

@@ -673,7 +673,7 @@ test("the programs list shows every program and ticks only the missing", () => {
   expect(rows[1]!.version).toBe("2.55.0");
   const missing = missingRowsOf(manifestFor(), system, machineState());
   expect(missing.length).toBe(1);
-  expect(missing[0]!.command).toBe("sudo dnf install -y kitty");
+  expect(missing[0]!.command).toBe("dnf add kitty");
 
   const m = withState(modelOf([]), { sections: [newSection({ subject: SubjectPrograms })], programs: rows, missing, chosen: setOf("kitty") });
   press(m, HomeKey.Select);

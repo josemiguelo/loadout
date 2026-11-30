@@ -2236,18 +2236,6 @@
         "origin": "loadouts/private_dot_config/tmux"
       }
     },
-    "builtinInstallers": [
-      "apt",
-      "brew",
-      "brew-cask",
-      "dnf",
-      "dnf-copr",
-      "dnf-repo",
-      "flatpak",
-      "omarchy",
-      "omarchy-aur",
-      "pacman"
-    ],
     "data": {
       "omarchy": false,
       "work": false,

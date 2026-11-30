@@ -1,7 +1,7 @@
 // A manifest draft as JSON, in the lock's own shapes: the manifest as the
-// lock writes it (before assembly: machines unflattened, built-ins not
-// merged), plus the profiles and the installers' extra requires. What a
-// repo's loadout.ts prints (the SDK's repo()) for compile to assemble.
+// lock writes it (before assembly: machines unflattened), plus the profiles
+// and the installers' extra requires. What a repo's loadout.ts prints (the
+// SDK's repo()) for compile to assemble.
 
 import { machineToJSON, manifestToJSON, ObjReader, ObjWriter, readMachine, readManifest, type Errs } from "./codec.ts";
 import { type JSONValue, parseJSON, prettyJSON } from "./json.ts";

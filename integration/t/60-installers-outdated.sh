@@ -28,7 +28,7 @@ const fake = installer("fake", {
   neededBinary: "sh",
   installCommand: "echo installed-{packageName} > fake-install.txt",
   checkCommand: "test -f fake-install.txt && echo mytool 1.0",
-  outdatedCommand: "echo 2.0",
+  newerVersionCommand: "echo 2.0",
   versionRegex: /([0-9][0-9.]*)/,
 });
 
@@ -36,7 +36,7 @@ const fake2 = installer("fake2", {
   neededBinary: "sh",
   installCommand: "true",
   checkCommand: "echo other 1.0",
-  outdatedCommand: "true",
+  newerVersionCommand: "true",
   versionRegex: /([0-9][0-9.]*)/,
 });
 
@@ -44,7 +44,7 @@ const fake3 = installer("fake3", {
   neededBinary: "sh",
   installCommand: "true",
   checkCommand: "echo batchtool 1.0",
-  allOutdatedCommand: "printf 'batchtool 3.0\\nuptodate 1.0\\n'",
+  listOutdatedCommand: "printf 'batchtool 3.0\\nuptodate 1.0\\n'",
   upgradeCommand: runFile("upgrade-fake3.sh", "--all"),
   versionRegex: /([0-9][0-9.]*)/,
 });
@@ -70,38 +70,6 @@ echo "$OUT" | grep -qE "sh +2 updates · 1 in your loadout" || fail "outdated le
 # The hint shows the command that runs, not the manifest's file: shorthand.
 echo "$OUT" | grep -qF "loadout installer upgrade fake3  →  upgrade-fake3.sh --all" || fail "the upgrade hint is the script and its arguments: $OUT"
 ok "outdated uses per-pkg oracles and installer-wide outdated-all batches"
-
-# --- the shipped pacman mechanism: pacman -Q + checkupdates ---------------
-# No pacman installer in the repo — this exercises the built-in's own
-# awk against checkupdates' "<pkg> <installed> -> <candidate>" lines
-# (epochs and pkgrels included), with both tools faked on PATH.
-ts_repo pacrepo
-mkdir -p pacbin
-cat > pacbin/pacman <<'SH'
-#!/bin/sh
-[ "$1" = -Q ] && [ "$2" = fooapp ] && { echo "fooapp 1:1.2.0-1"; exit 0; }
-[ "$1" = -Q ] && [ "$2" = barapp ] && { echo "barapp 2.0.0-3"; exit 0; }
-echo "error: package '$2' was not found" >&2; exit 1
-SH
-cat > pacbin/checkupdates <<'SH'
-#!/bin/sh
-printf 'fooapp 1:1.2.0-1 -> 1:1.3.0-2\nnotmine 5.1-1 -> 5.2-1\n'
-SH
-chmod +x pacbin/pacman pacbin/checkupdates
-ts_file pacrepo/programs/pac.loadout.ts <<'TS'
-const fooapp = program("fooapp", { installWith: [pacmanInstaller] });
-const barapp = program("barapp", { installWith: [pacmanInstaller] });
-
-machine("m1", { install: [fooapp, barapp] });
-TS
-compile_repo pacrepo
-PATH="$PWD/pacbin:$PATH" "$BIN" --repo pacrepo --machine m1 machine status >/dev/null || fail "status through the built-in pacman"
-grep -q '"version": "1.2.0"' pacrepo/machines/state/m1.json || fail "pacman -Q's version is observed past the epoch"
-OUT=$(PATH="$PWD/pacbin:$PATH" "$BIN" --repo pacrepo --machine m1 machine outdated) || fail "outdated through the built-in pacman"
-echo "$OUT" | grep -qE "fooapp +1.2.0 +-> 1.3.0" || fail "checkupdates' candidate is reported"
-echo "$OUT" | grep -q "barapp" && fail "a package checkupdates doesn't list is up to date" || true
-echo "$OUT" | grep -qE "pacman +2 updates · 1 in your loadout" || fail "the pacman sweep counts every package checkupdates listed"
-ok "the built-in pacman installer checks with pacman -Q and asks checkupdates for updates"
 
 # --- custom outdated sources: arbitrary rows, the source as the tag -------
 ts_file instrepo/programs/sources.loadout.ts <<'TS'

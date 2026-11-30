@@ -74,7 +74,7 @@ const quiet = installer("quiet", {
   installCommand: "echo installed-{packageName} > quiet-{packageName}.txt",
   checkCommand: "echo {packageName} 1.0",
   versionRegex: /([0-9][0-9.]*)/,
-  allOutdatedCommand: "true",
+  listOutdatedCommand: "true",
   upgradeCommand: "echo swept",
 });
 
@@ -88,7 +88,7 @@ const quiet = installer("quiet", {
   installCommand: "echo installed-{packageName} > quiet-{packageName}.txt",
   checkCommand: "echo {packageName} 1.0",
   versionRegex: /([0-9][0-9.]*)/,
-  allOutdatedCommand: "echo 'alpha 2.0'",
+  listOutdatedCommand: "echo 'alpha 2.0'",
   upgradeCommand: "echo swept",
 });
 
@@ -178,7 +178,7 @@ const quiet = installer("quiet", {
   installCommand: "echo installed-{packageName} > quiet-{packageName}.txt",
   checkCommand: "echo {packageName} 1.0",
   versionRegex: /([0-9][0-9.]*)/,
-  allOutdatedCommand: "echo 'tpack 2.0'",
+  listOutdatedCommand: "echo 'tpack 2.0'",
   upgradeCommand: "echo swept > the-tool-swept.txt",
 });
 
@@ -292,7 +292,7 @@ const asks = installer("asks", {
   installCommand: "true",
   checkCommand: "echo {packageName} 1.0",
   versionRegex: /([0-9][0-9.]*)/,
-  allOutdatedCommand: "echo 'alpha 2.0'",
+  listOutdatedCommand: "echo 'alpha 2.0'",
   upgradeCommand: "printf 'Ans\\167er me: '; read answer && echo \"answered-$answer\" > asked.txt",
 });
 

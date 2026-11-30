@@ -1,5 +1,5 @@
 // The assemble module turns what a config repo declares into the Manifest the
-// lock holds: built-ins merged, profiles flattened, everything validated.
+// lock holds: installers' requires applied, profiles flattened, everything validated.
 
 import {
   cleanPath,
@@ -13,7 +13,6 @@ import {
   globMatches,
   globProblem,
   hasSpace,
-  installerLibrary,
   installFilePrefix,
   modulePrefix,
   isAbsPath,
@@ -45,8 +44,8 @@ import {
 
 /**
  * ManifestDraft is what a config repo declares, before it becomes a
- * Manifest: the repo's own installers (built-ins not merged yet), and
- * machines and profiles unflattened. loadout.ts prints one; assemble
+ * Manifest: the repo's own installers, and machines and profiles
+ * unflattened. loadout.ts prints one; assemble
  * turns it into what the lock holds.
  *
  * In manifest, machines and profiles carry their own settings only (their
@@ -60,9 +59,8 @@ export interface ManifestDraft {
   /** profiles are the declared profiles, keyed by name. */
   profiles: Map<string, MachineConfig>;
   /**
-   * requires is the programs each installer requires, built-ins included: a
-   * repo adds a requirement to `dnf` without redefining it, so these apply
-   * after the built-ins are merged.
+   * requires is the programs each installer requires, said apart from its
+   * declaration (`brewInstaller.needs(setupBrew)`).
    */
   requires: Map<string, string[]>;
 }
@@ -73,8 +71,7 @@ export function newManifestDraft(d: Partial<ManifestDraft> = {}): ManifestDraft 
 }
 
 /**
- * assemble turns draft into a validated Manifest: the built-in installers
- * merged under the repo's, profiles flattened into machines (contract 2),
+ * assemble turns draft into a validated Manifest: profiles flattened into machines (contract 2),
  * everything checked, and `file:` paths checked against repo (rooted at the
  * repo root) and parent (the parent's checkout, undefined for a repo without
  * one). Shared by compile (which writes the lock) and the binary (which
@@ -87,7 +84,7 @@ export function assemble(draft: ManifestDraft, repo: RepoFS, parent: RepoFS | un
 
 /**
  * assembleWithoutFiles is assemble without the `file:` checks. TEST-ONLY:
- * everything else — built-ins, flattening, validation — behaves exactly as
+ * everything else — flattening, validation — behaves exactly as
  * in production.
  */
 export function assembleWithoutFiles(draft: ManifestDraft): Manifest {
@@ -101,7 +98,7 @@ interface Files {
 
 function assembleWith(draft: ManifestDraft, files: Files | undefined): Manifest {
   const errors: string[] = [];
-  const manifest = withBuiltinInstallers(draft.manifest);
+  const manifest = { ...draft.manifest };
   manifest.installers = mapValues(manifest.installers, (name, installer) => {
     const extra = draft.requires.get(name);
     return extra !== undefined ? { ...installer, requires: distinct([...installer.requires, ...extra]) } : installer;
@@ -311,25 +308,13 @@ const repoPath = "$LOADOUT_REPO/";
 /**
  * parentPath is a parent's file in a child's lock: under `LOADOUT_PARENT`,
  * which every command of a child repo sees, so it resolves whichever repo's
- * installer (a built-in's runs in the child) the value is substituted into.
+ * installer (a parent's runs in the child) the value is substituted into.
  */
 const parentPath = "$LOADOUT_PARENT/";
 
 /** invalid is the refusal listing errors: "Invalid manifest:" and one indented line each. */
 export function invalid(errors: readonly string[]): ManifestException {
   return new ManifestException("Invalid manifest:" + errors.map((e) => "\n  - " + e).join(""));
-}
-
-/**
- * withBuiltinInstallers merges loadout's shipped installers UNDER the
- * manifest's own: a repo definition of the same name replaces the built-in,
- * and what survived is recorded for `explain`/`installer list`. The one place
- * this happens.
- */
-function withBuiltinInstallers(manifest: Manifest): Manifest {
-  const builtins = installerLibrary();
-  const survived = keysOf(builtins).filter((name) => !manifest.installers.has(name));
-  return { ...manifest, installers: plus(builtins, manifest.installers), builtinInstallers: survived };
 }
 
 /**
@@ -373,7 +358,6 @@ function sorted(manifest: Manifest): Manifest {
       label: "",
     })),
     outdated: sortedMap(manifest.outdated),
-    builtinInstallers: sortStrings([...manifest.builtinInstallers]),
   };
 }
 

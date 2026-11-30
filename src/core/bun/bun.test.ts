@@ -48,11 +48,11 @@ test("the preload drops BUN_BE_BUN and registers the SDKs as modules, from the e
   expect(sdkModules[1]![1]).toBe(await Bun.file(import.meta.dir + "/../../compile/sdk/loadout.script.ts").text());
   const folder = ensure("/opt/loadout");
   const dir = mkdtempSync(tmpdir() + "/loadout-preload-");
-  writeFileSync(dir + "/a.ts", 'import { aptInstaller } from "loadout";\nexport const name = aptInstaller.name;\n');
+  writeFileSync(dir + "/a.ts", 'import { installer } from "loadout";\nexport const name = installer("apt", {}).name;\n');
   writeFileSync(
     dir + "/x.ts",
-    'import { aptInstaller, program } from "loadout";\nimport { formatOutdatedItem } from "loadout/script";\nimport { name } from "./a.ts";\n' +
-      'console.log(typeof program, aptInstaller === (await import("loadout")).aptInstaller, name, formatOutdatedItem({ item: "i", current: "1", candidate: "2" }), process.env.BUN_BE_BUN);\n',
+    'import { installer, program } from "loadout";\nimport { formatOutdatedItem } from "loadout/script";\nimport { name } from "./a.ts";\n' +
+      'console.log(typeof program, installer === (await import("loadout")).installer, name, formatOutdatedItem({ item: "i", current: "1", candidate: "2" }), process.env.BUN_BE_BUN);\n',
   );
   const proc = Bun.spawn([process.execPath, "--preload", folder + "/" + preloadFile, dir + "/x.ts"], {
     cwd: dir,

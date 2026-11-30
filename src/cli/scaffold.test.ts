@@ -22,10 +22,18 @@ test("the embedded scaffolds are the scaffold folder's files, byte for byte", ()
   expect(sorted(scaffoldTexts)).toEqual(sorted(onDisk));
 });
 
+test("both init scaffolds start with the same installers", () => {
+  for (const name of ["apt.loadout.ts", "brew.loadout.ts"]) {
+    expect(scaffoldTexts["init-configs"]!["loadouts/.installers/" + name]).toBe(scaffoldTexts["init"]!["installers/" + name]!);
+  }
+});
+
 test("a scaffold's files come in walk order, the SDKs' types last", () => {
   const files = renderScaffold("init", { hostname: "box", parentName: "", parentPath: "", parentImport: "" });
   expect(files.map((f) => f.path)).toEqual([
     ".gitignore",
+    "installers/apt.loadout.ts",
+    "installers/brew.loadout.ts",
     "loadout.ts",
     "machines/data.ts",
     "machines/machines.loadout.ts",

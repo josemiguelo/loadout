@@ -13,8 +13,12 @@ import { schema } from "./machines/data.ts";
 await include("loadouts/**/*.loadout.ts", "machines/**/*.loadout.ts");
 
 repo({
+  // What loadout calls this repo.
   name: "my machines",
+  // Where loadout writes what it finds on each machine, one file per machine.
   stateFolder: "machines/state",
+  // The folder that is chezmoi's source: your dotfiles.
   dotfiles: "loadouts",
+  // The per-machine settings and their defaults (machines/data.ts).
   data: schema,
 });

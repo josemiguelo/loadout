@@ -99,7 +99,7 @@ Explicit user decisions; don't "improve" them away.
    the `file:` prefix), so a
    manifest never writes `file:` itself. Every path is relative to the
    directory of the file that declared it (its `origin`; "" = the repo
-   root, also for built-in installers): a declaration's origin is its
+   root, also for a parent's installers): a declaration's origin is its
    file's folder, so moving a file with its scripts needs no edit, and file
    names need not be unique. What must run from the repo root is declared
    in `loadout.ts`. Paths are kept as written, and validated at compile
@@ -212,7 +212,7 @@ Explicit user decisions; don't "improve" them away.
     variants picked; `AppContext.loadManifest` does both).
     `assemble.assembleWithoutFiles` and `coretest.manifestOf` are for
     tests only: they skip the `file:` checks,
-    and everything else — built-ins, flattening, validation — is the
+    and everything else — flattening, validation — is the
     production path.
 11. **Declarations are written out, by convention.** Manifests are
     TypeScript, so the language allows anything; the
@@ -239,19 +239,17 @@ Explicit user decisions; don't "improve" them away.
     scripts picker lists maintain-mode ones; status observes all opted-in
     scripts and `script run` ignores modes.
 13. **Installers own mechanics; variants refine them.** An installer
-    (`neededBinary`, `installCommand`, `checkCommand`, `versionRegex`, `outdatedCommand`, `allOutdatedCommand`,
+    (`neededBinary`, `installCommand`, `checkCommand`, `versionRegex`, `newerVersionCommand`, `listOutdatedCommand`,
     `upgradeCommand`, `needsSudo`, `installerParams`; `{packageName}` substituted) defines a
-    mechanism once, repo-unique. Loadout
-    ships a library (`src/model/installerlibrary.ts`: dnf, dnf-repo,
-    dnf-copr, brew, brew-cask, flatpak, pacman, omarchy, omarchy-aur with
-    oracles; apt install/check only) as values, which the SDK exports as
-    references (`dnf`, `brewCask`), merged UNDER the repo's own at
-    assembly: a repo installer of the same name replaces the built-in
-    outright, and
-    `Manifest.builtinInstallers` records which survived so
-    `explain`/`installer list` label `(built-in)` vs `(repo)`. `x.needs(programs…)` adds to any installer, built-ins included, without
-    redefining it. Knowledge, never detection: nothing probes the machine
-    to pick an installer.
+    mechanism once, repo-unique. **Loadout ships no installer** and its
+    engine knows none: a repo has the ones its manifests (and its parent's)
+    declare, so whatever one needs is a public setting. `repo init` writes
+    two to start from (`src/cli/scaffold/*/…installers/`: brew, apt), every
+    setting explained; they're the user's from then on. A lock from a loadout
+    that shipped installers still names them (`builtinInstallers`): read,
+    dropped. `x.needs(programs…)` adds to an installer apart from its
+    declaration, which spares an import cycle. Knowledge, never detection:
+    nothing probes the machine to pick an installer.
     A program lists its variants in `installWith: [...]`: an installer as it
     is (`brewInstaller`), `brewInstaller({ packageName: "vim" })` for one configured where it's
     named (`dnfCoprInstaller({ copr: "x/y" })`, `dnfInstaller({
@@ -269,7 +267,7 @@ Explicit user decisions; don't "improve" them away.
     engine/UI): command → installer install pattern (else error); check →
     variant check → installer check (else program `version`); probe →
     installer probe (else none); outdated → variant override, else
-    installer `allOutdatedCommand` (one batch command per installer, per-program
+    installer `listOutdatedCommand` (one batch command per installer, per-program
     regex extracts; binaries that don't know it fall back to per-pkg), else
     installer per-pkg pattern, else no oracle (`outdated` skips and says
     so). These oracles' exit codes are always ignored. A program's
@@ -602,7 +600,7 @@ Explicit user decisions; don't "improve" them away.
     - **Lock**: `layout.parent` (name, path as written, state, configs,
       sources, hash of the parent's manifests); a parent declaration's origin
       is `parent:<folder>` (`Origin`), its `file` values `$LOADOUT_PARENT/…`
-      (a built-in installer that takes them runs in the child). A repo
+      (a parent's installer that takes them runs in the child). A repo
       without a parent writes exactly what it did. A parent edit the child
       hasn't compiled is refused at load like a stale lock, and a missing
       parent by name and path.

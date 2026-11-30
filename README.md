@@ -67,10 +67,11 @@ TypeScript scripts run with.
 - **Explicit over implicit.** No package-manager auto-detection, no
   fallbacks, no heuristics. Errors beat guesses, and the error carries the
   fix.
-- **Mechanics ship with the tool; intent lives in your repo.** dnf, apt,
-  pacman, omarchy, omarchy-aur, brew, brew-cask and flatpak are built in,
-  so `installWith: [dnfInstaller]` works in an empty repo. `loadout installer list` shows
-  them, and an installer of your own with the same name replaces one.
+- **Installers are yours.** loadout ships none: an installer is a short
+  `installer()` declaration in your repo saying how to install, check and
+  upgrade with one package manager. `loadout repo init` writes two to start
+  from (brew and apt), every setting explained, and `loadout installer list`
+  shows what yours run.
 
 ## Commands
 
@@ -90,7 +91,7 @@ TypeScript scripts run with.
 | | `script explain [names]` | Scripts exactly as the engine resolves them (default: all) |
 | **config** | `config apply [configs]` | Write the repo's configs here through chezmoi (default: all; a tool's `/` files as root, `/<tool>`); stops on files edited on this machine unless `--force` |
 | | `config explain [names]` | Each config's files and last verdict (default: all) |
-| **installer** | `installer list [name]` | The install mechanisms available here, built-in and your own |
+| **installer** | `installer list [name]` | The installers this repo declares |
 | | `installer upgrade <installers>` | Newer versions, a whole mechanism at a time (`installer upgrade dnf brew`, `--all`), never a single package; `--item <source>/<name>` updates one item of a custom `outdated` source |
 | **repo** | `repo compile` | Run the repo's TypeScript manifests into `loadout.lock.json`, which every other command reads; warns about what no machine uses, and about `deleteOnceDone` scripts every machine has done |
 | | `repo init` | Scaffold a new config repo (`loadout.ts`, a tsconfig and a few example files); `--configs` holds your dotfiles too; `--parent <path>` makes a child repo of a compiled one |
@@ -120,19 +121,32 @@ $ loadout machine sync                               # publish (after adding a g
 ```
 
 ```ts
+// installers/apt.loadout.ts
+import { installer } from "loadout";
+
+export const aptInstaller = installer("apt", {
+  neededBinary: "apt-get",
+  installCommand: "sudo apt-get install -y {packageName}",
+  checkCommand: "dpkg-query -W {packageName}",
+  upgradeCommand: "sudo apt-get upgrade -y",
+});
+
 // programs/cli.loadout.ts
-import { brewInstaller, dnfInstaller, pacmanInstaller, program } from "loadout";
+import { program } from "loadout";
+import { aptInstaller } from "../installers/apt.loadout.ts";
+import { brewInstaller } from "../installers/brew.loadout.ts";
 
 export const ripgrep = program("ripgrep", {
   description: "fast grep",
-  installWith: [dnfInstaller, pacmanInstaller, brewInstaller],
+  installWith: [aptInstaller, brewInstaller],
 });
 
 // machines/machines.loadout.ts
-import { dnfInstaller, machine } from "loadout";
+import { machine } from "loadout";
+import { aptInstaller } from "../installers/apt.loadout.ts";
 import { ripgrep } from "../programs/cli.loadout.ts";
 
-machine("laptop", { install: [dnfInstaller(ripgrep)] });
+machine("laptop", { install: [aptInstaller(ripgrep)] });
 ```
 
 ## Editor support

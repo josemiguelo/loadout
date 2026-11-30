@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { testInstallers } from "../core/coretest/installers.ts";
 import { mapOf, newManifest, newMeta, newProgram, newRepoLayout, sortedMap } from "../model/index.ts";
 import { assembleWithoutFiles, type ManifestDraft, newManifestDraft } from "./assemble.ts";
 import { contains, custom, data, machine, pm, profile, programs } from "./testhelpers.ts";
@@ -11,6 +12,7 @@ import { declaredNames, draftOver } from "./draftover.ts";
 function parentDraft(): ManifestDraft {
   return newManifestDraft({
     manifest: newManifest({
+      installers: mapOf(["brew", testInstallers().get("brew")!]),
       meta: newMeta({ name: "dots", minToolVersion: "3.1.0" }),
       layout: newRepoLayout({ state: "state", configs: "configs" }),
       data: data(["work", false]),
@@ -76,5 +78,5 @@ test("a child can't declare a data schema", () => {
 });
 
 test("declared names are what warnings call", () => {
-  expect(declaredNames(parentDraft())).toEqual(["program 'git'", "program 'htop'", "profile 'base'"]);
+  expect(declaredNames(parentDraft())).toEqual(["installer 'brew'", "program 'git'", "program 'htop'", "profile 'base'"]);
 });

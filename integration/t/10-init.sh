@@ -1,12 +1,12 @@
 # init scaffolding, compile, and what a scaffolded repo already knows.
 
 OUT=$("$BIN" repo init repo) || fail "init exits 0"
-for f in loadout.ts node_modules/@types/loadout/index.d.ts node_modules/@types/loadout/package.json tsconfig.json package.json .gitignore machines/machines.loadout.ts machines/data.ts programs/cli.loadout.ts machines/state/.gitkeep maintenance/.gitkeep; do
+for f in loadout.ts node_modules/@types/loadout/index.d.ts node_modules/@types/loadout/package.json tsconfig.json package.json .gitignore machines/machines.loadout.ts machines/data.ts installers/apt.loadout.ts installers/brew.loadout.ts programs/cli.loadout.ts machines/state/.gitkeep maintenance/.gitkeep; do
     [ -f "repo/$f" ] || fail "init creates $f"
 done
 [ -d repo/maintenance ] && [ -d repo/machines/state ] || fail "init creates dirs"
 [ "$(ls repo/node_modules)" = "@types" ] && [ "$(ls repo/node_modules/@types)" = "loadout" ] || fail "init installs nothing, only writes the SDKs' types: $(ls -R repo/node_modules)"
-for g in 'programs/**/*.loadout.ts' 'maintenance/**/*.loadout.ts' 'machines/**/*.loadout.ts'; do
+for g in 'installers/**/*.loadout.ts' 'programs/**/*.loadout.ts' 'maintenance/**/*.loadout.ts' 'machines/**/*.loadout.ts'; do
     grep -qF "\"$g\"" repo/loadout.ts || fail "init includes $g: $(cat repo/loadout.ts)"
 done
 grep -q "paths" repo/tsconfig.json && fail "tsconfig.json maps nothing: the SDKs are loadout's: $(cat repo/tsconfig.json)"
@@ -15,7 +15,7 @@ grep -qx 'node_modules/' repo/.gitignore || fail "the SDKs' types stay out of gi
 [ -e repo/loadout.sdk.ts ] || [ -e repo/loadout.script.ts ] && fail "init writes only the SDKs' types"
 grep -qE '^machine<Data>\("[^"]+", \{' repo/machines/machines.loadout.ts || fail "init declares this machine: $(cat repo/machines/machines.loadout.ts)"
 git -C repo rev-parse --is-inside-work-tree >/dev/null || fail "init git-inits"
-echo "$OUT" | grep -q "^Created repo: loadout.ts, programs/, maintenance/, machines/ (machines.loadout.ts, data.ts, state/), tsconfig.json" ||
+echo "$OUT" | grep -q "^Created repo: loadout.ts, installers/, programs/, maintenance/, machines/ (machines.loadout.ts, data.ts, state/), tsconfig.json" ||
     fail "init says what it created: $OUT"
 echo "$OUT" | grep -q "^Next steps:" && echo "$OUT" | grep -q "beside programs/cli.loadout.ts" &&
     echo "$OUT" | grep -q "machines/machines.loadout.ts" && echo "$OUT" | grep -q "loadout --repo repo repo compile" ||
@@ -28,7 +28,8 @@ ok "init refuses to overwrite an existing repo"
 # --configs: a repo that holds dotfiles; compile gives its templates data
 # and the partial that picks this machine's.
 OUT=$("$BIN" repo init --configs dots) || fail "init --configs exits 0"
-echo "$OUT" | grep -q "beside loadouts/private_dot_config/.ripgrep.loadout.ts" && echo "$OUT" | grep -q "loadouts/.etc/<concern>/" ||
+echo "$OUT" | grep -q "beside loadouts/private_dot_config/.ripgrep.loadout.ts" && echo "$OUT" | grep -q "loadouts/.etc/<concern>/" &&
+    echo "$OUT" | grep -qF "loadouts/.installers/ says how each package manager works" ||
     fail "init --configs's next steps name its layout: $OUT"
 [ "$(cat dots/.chezmoiroot)" = loadouts ] || fail "init --configs points chezmoi at loadouts/"
 [ -d dots/loadouts ] || fail "init --configs creates loadouts/"
@@ -47,7 +48,7 @@ ok "init --configs scaffolds a dotfiles repo whose compile writes the templates'
 for g in 'loadouts/**/*.loadout.ts' 'machines/**/*.loadout.ts'; do
     grep -qF "\"$g\"" dots/loadout.ts || fail "init --configs includes $g: $(cat dots/loadout.ts)"
 done
-"$BIN" --repo dots program explain ripgrep | grep -q "sudo dnf install -y ripgrep" || fail "the dot-file manifest compiles"
+"$BIN" --repo dots program explain ripgrep | grep -q "sudo apt-get install -y ripgrep" || fail "the dot-file manifest compiles"
 [ -d repo/programs ] && [ -d repo/maintenance ] && [ ! -e repo/system ] || fail "plain init keeps programs/ and maintenance/"
 ok "init --configs lays manifests out in loadouts/, where their files land"
 
@@ -142,21 +143,50 @@ rm -f repo/machines/state/m1.json
 "$BIN" --repo repo --machine m1 machine status >/dev/null || fail "status rewrites the state file"
 ok "an unreadable state file warns and is skipped, never a stack trace"
 
-# --- built-in installers -------------------------------------------------
+# --- installers are the repo's own ---------------------------------------
+# loadout ships none: init writes two, each setting explained, and a repo has
+# exactly the ones its manifests declare.
 OUT=$("$BIN" --repo repo installer list) || fail "installers exits 0"
-echo "$OUT" | grep -q "dnf" || fail "installers lists the built-in dnf"
-echo "$OUT" | grep -q "dnf-repo" || fail "installers lists the parameterized dnf-repo"
-echo "$OUT" | grep -qE "omarchy +built-in +omarchy pkg add" || fail "installers lists the built-in omarchy: $OUT"
-echo "$OUT" | grep -qE "omarchy-aur +built-in +omarchy pkg aur add" || fail "installers lists the built-in omarchy-aur: $OUT"
-echo "$OUT" | grep -q "built-in" || fail "installers marks built-ins"
-OUT=$("$BIN" --repo repo installer list dnf)
-echo "$OUT" | grep -q "rpm -q {packageName}" || fail "installers <name> shows the definition"
-"$BIN" --repo repo installer list ghost-installer >/dev/null 2>&1 && fail "unknown installer should fail" || true
-# The scaffold declares no installers, yet `install: [dnfInstaller, …]` resolves against the library.
+echo "$OUT" | grep -qE "^ +apt +sudo apt-get install -y" || fail "the scaffold's apt is listed: $OUT"
+echo "$OUT" | grep -qE "^ +brew +HOMEBREW_NO_ASK=1 brew install" || fail "the scaffold's brew is listed: $OUT"
+echo "$OUT" | grep -qE "dnf|pacman|omarchy|flatpak|built-in" && fail "nothing the repo didn't declare: $OUT" || true
+OUT=$("$BIN" --repo repo installer list brew)
+for line in "neededBinary +brew" "checkCommand +brew list --versions" "listOutdatedCommand +HOMEBREW_NO_AUTO_UPDATE=1 brew outdated" "upgradeCommand +brew upgrade"; do
+    echo "$OUT" | grep -qE "$line" || fail "installers <name> shows the definition ($line): $OUT"
+done
+"$BIN" --repo repo installer list dnf >/dev/null 2>&1 && fail "an installer the repo doesn't declare is unknown" || true
 OUT=$("$BIN" --repo repo program explain ripgrep)
-echo "$OUT" | grep -q "sudo dnf install -y ripgrep" || fail "via resolves to a built-in installer"
-echo "$OUT" | grep -q "installer: dnf (built-in)" || fail "explain marks a built-in installer"
-ok "installers ship with loadout and resolve without being declared"
+echo "$OUT" | grep -q "sudo apt-get install -y ripgrep" || fail "a program resolves through the scaffold's installer: $OUT"
+echo "$OUT" | grep -qF "installer: apt (repo)" || fail "explain says whose installer it is: $OUT"
+# What the machine file says to uncomment compiles as it's written.
+sed -e 's|^// import|import|' -e 's|^  // install:|  install:|' repo/machines/machines.loadout.ts > uncommented.ts
+cp repo/machines/machines.loadout.ts machines.saved
+cp uncommented.ts repo/machines/machines.loadout.ts
+OUT=$("$BIN" --repo repo repo compile 2>&1) || fail "the machine file's example compiles once uncommented: $OUT"
+cp machines.saved repo/machines/machines.loadout.ts
+"$BIN" --repo repo repo compile >/dev/null 2>&1 || fail "the scaffold compiles again"
+ok "init writes the installers a repo starts with, and loadout adds none"
+
+# The brew example's update listing runs with this system's awk (macOS's is
+# strict, and a listing command that fails reads as nothing outdated).
+cp uncommented.ts repo/machines/machines.loadout.ts
+"$BIN" --repo repo repo compile >/dev/null 2>&1 || fail "a machine installing through brew compiles"
+mkdir -p brewbin
+cat > brewbin/brew <<'SH'
+#!/bin/sh
+[ "$1" = list ] && { echo "ripgrep 14.0.0"; exit 0; }
+[ "$1" = outdated ] && { echo "some/tap/ripgrep (14.0.0) < 14.1.0"; exit 0; }
+exit 1
+SH
+chmod +x brewbin/brew
+MACHINE=$(sed -n 's/^machine<Data>("\([^"]*\)".*/\1/p' repo/machines/machines.loadout.ts)
+PATH="$PWD/brewbin:$PATH" "$BIN" --repo repo --machine "$MACHINE" machine status >/dev/null || fail "status through the brew example"
+OUT=$(PATH="$PWD/brewbin:$PATH" "$BIN" --repo repo --machine "$MACHINE" machine outdated) || fail "outdated through the brew example"
+echo "$OUT" | grep -qE "ripgrep +14.0.0 +-> 14.1.0" || fail "the brew example lists what's outdated: $OUT"
+cp machines.saved repo/machines/machines.loadout.ts
+rm -f "repo/machines/state/$MACHINE.json"
+"$BIN" --repo repo repo compile >/dev/null 2>&1 || fail "the scaffold compiles again"
+ok "init's brew example reports what brew says is outdated"
 
 # --- init --parent: a child repo (contract 18) --------------------------------
 "$BIN" repo init dad >/dev/null || fail "a parent scaffolds"
@@ -179,13 +209,14 @@ OUT=$("$BIN" --repo kid repo compile 2>&1) || fail "the child scaffold compiles 
 grep -q '"parent": {' kid/loadout.lock.json || fail "and its lock names the parent"
 # Its machine imports the parent's declarations through parent/….
 cat > kid/machines/kidbox.loadout.ts <<'TS'
-import { dnfInstaller, machine } from "loadout";
+import { machine } from "loadout";
+import { aptInstaller } from "parent/installers/apt.loadout.ts";
 import { ripgrep } from "parent/programs/cli.loadout.ts";
 
-machine("kidbox", { install: [dnfInstaller(ripgrep)] });
+machine("kidbox", { install: [aptInstaller(ripgrep)] });
 TS
 OUT=$("$BIN" --repo kid repo compile 2>&1) || fail "a child machine importing from parent/… compiles: $OUT"
-"$BIN" --repo kid --machine kidbox program explain ripgrep | grep -qE "installCommand\.dnf +sudo dnf install -y ripgrep .*<- kidbox" || fail "the child installs the parent's program"
+"$BIN" --repo kid --machine kidbox program explain ripgrep | grep -qE "installCommand\.apt +sudo apt-get install -y ripgrep .*<- kidbox" || fail "the child installs the parent's program"
 ok "init --parent scaffolds a child repo that compiles against its parent"
 
 "$BIN" --machine kidbox repo init --parent "$PWD/dad" --name dad --configs kiddots >/dev/null || fail "init --parent --configs scaffolds"

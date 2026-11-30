@@ -8,10 +8,12 @@ import { via, pm } from "../assemble/testhelpers.ts";
 import { compile, decodeDraft, doneScripts, writeIfChanged } from "./compile.ts";
 import { transitionalWarnings, unusedWarnings } from "./unused.ts";
 import { runs } from "../core/coretest/coretest.ts";
+import { testInstallers } from "../core/coretest/installers.ts";
 
 /** draftOf assembles d (no file checks), for the warnings. */
 function draftOf(d: ManifestDraft): [ManifestDraft, Manifest] {
   if (d.manifest.layout.state === "") d = { ...d, manifest: { ...d.manifest, layout: { ...d.manifest.layout, state: "state" } } };
+  d = { ...d, manifest: { ...d.manifest, installers: mapOf(["dnf", testInstallers().get("dnf")!]) } };
   return [d, assembleWithoutFiles(d)];
 }
 
@@ -121,7 +123,7 @@ describe("warnings", () => {
         },
       }),
     );
-    expect(unusedWarnings(draft, manifest, new Map(), ["program 'parents'"])).toEqual([]);
+    expect(unusedWarnings(draft, manifest, new Map(), ["program 'parents'", "installer 'dnf'"])).toEqual([]);
   });
 
   test("a transitional script every runner has done is named for deletion", () => {

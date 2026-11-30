@@ -25,15 +25,15 @@
   the sources, then regenerate: sdktypes.test.ts fails on a stale file. A `repo()` setting that doesn't exist is
   refused where it's declared.
 - **The draft is the lock's own shapes** (`model.encodeDraft`/
-  `DecodeDraft`): the manifest before assembly (machines unflattened,
-  built-ins not merged), the profiles, the installers' extra requires, and
+  `DecodeDraft`): the manifest before assembly (machines
+  unflattened), the profiles, the installers' extra requires, and
   what only compile reads: `spares`, `transitional`, `parent`. The SDK
   desugars exactly as the lock reads: `module` on a script is `file`,
   `module` and `check: "module:x check \"$@\""`, on a variant `command:
   "module:x install"`, `check: "module:x check"`, `present` unless a `versionRegex` reads a
   version; `runFile()`/`repoFile()` are the `file:`
   prefix; a version check gets `VERSION_REGEX` by default (installers
-  always, as the built-ins); check and run lists are joined with `&&`, one
+  always); check and run lists are joined with `&&`, one
   holding `||` or `;` grouped in `{ …; }` (a single string too).
 - **References are values.** `program()`, `script()`, `installer()`,
   `profile()` return `{ kind, name }` (a script's is also a
@@ -65,7 +65,7 @@
   install it, two variants of one key, settings that can't go together
   (`versionCommand`/`isInstalled`, `isInstalled`/`module`, `installCommand`/`module`,
   `module` with `runCommand`/`checkCommand`/`variants`, `setupOnly`/`notDuringSetup`,
-  `outdatedCommand`/`updates`, an unknown setting), `upgradeCommand` without `outdatedCommand`, a `versionRegex`
+  `newerVersionCommand`/`updates`, an unknown setting), `upgradeCommand` without `newerVersionCommand`, a `versionRegex`
   without `versionCommand`, an empty `canWait`/`keepUnused` reason, a transitional script
   without a check, a machine with `keepUnused`, a machine
   installing a program twice, one with several variants without

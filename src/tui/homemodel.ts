@@ -712,8 +712,8 @@ export function answeredOf(manifest: Manifest, machine: string, r: app.OutdatedR
     if (upgradeWith !== undefined) out.mechanismOf.set(row.name, upgradeWith.installer);
   }
   // ONLY mechanisms this machine's mapping uses. Grouping every installer
-  // that shares a probe would reach the built-in `brew` from a repo that
-  // never maps it — and then upgrade the real Homebrew.
+  // that shares a probe would reach a `brew` installer the repo declares but
+  // this machine never maps — and then upgrade what it didn't ask to.
   for (const mechanism of used.keys()) {
     const tool = manifest.installers.get(mechanism)?.probe ?? mechanism;
     out.toolOf.set(mechanism, tool);

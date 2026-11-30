@@ -59,17 +59,6 @@ declare module "loadout" {
   };
   /** One, or a list of them, nested as deep as shared lists nest: flattened wherever it's read. */
   export type Many<T> = T | readonly Many<T>[];
-  /** The built-in installers: shipped with loadout, `loadout installer list` lists them. */
-  export const aptInstaller: Installer<never>;
-  export const brewInstaller: Installer<never>;
-  export const brewCaskInstaller: Installer<never>;
-  export const dnfInstaller: Installer<never>;
-  export const dnfCoprInstaller: Installer<"copr">;
-  export const dnfRepoInstaller: Installer<"repofile">;
-  export const flatpakInstaller: Installer<never>;
-  export const omarchyInstaller: Installer<never>;
-  export const omarchyAurInstaller: Installer<never>;
-  export const pacmanInstaller: Installer<never>;
   type Place = {
     file: string;
     line: string;
@@ -85,22 +74,23 @@ declare module "loadout" {
   /** A repo file as an installer param's value: `dnfRepoInstaller({ repofile: repoFile("x.repo") })`, from the declaring file's folder. */
   export const repoFile: (path: string) => string;
   export type InstallerSpec<Param extends string = string> = {
-    /** The binary that must be there for it to work. */
+    /** The command that must exist before this installer can be used: `"brew"`. */
     neededBinary?: string;
-    /** What a program calls it with, besides the settings every installer takes (`brewTap({ tap: "…" })`); `{tap}` in the commands. */
+    /** Values each program gives when it uses the installer (`brewTap({ tap: "…" })`), filled into the commands as `{tap}`. */
     installerParams?: readonly Param[];
-    /** Installs `{packageName}`. */
+    /** Installs one package, `{packageName}`. */
     installCommand?: string;
-    /** Prints `{packageName}`'s version. */
+    /** Prints `{packageName}`'s installed version; fails when it isn't installed. */
     checkCommand?: string;
-    /** Reads the version, as its first group, from what checkCommand prints. */
+    /** Finds the version, as its first group, in what the check and outdated commands print; the first dotted number when unset. */
     versionRegex?: RegExp;
-    /** Prints one package's newer version, when it's behind. */
-    outdatedCommand?: string;
-    /** Lists every package that's behind. */
-    allOutdatedCommand?: string;
-    /** Upgrades everything it installed. */
+    /** Prints one package's newer version, when it's behind. For a tool that can't list them all: listOutdatedCommand wins. */
+    newerVersionCommand?: string;
+    /** Lists every package that's behind, one `<package> <candidate>` line each. */
+    listOutdatedCommand?: string;
+    /** Upgrades everything it installed. Installers with the same command upgrade once. */
     upgradeCommand?: string;
+    /** Its commands call sudo from inside without saying so: the password is asked for before the run. */
     needsSudo?: boolean;
     /** Why it stays although nothing uses it. */
     keepUnused?: string;
@@ -128,7 +118,7 @@ declare module "loadout" {
     /** The binary that must be there first, when it isn't the installer's. */
     neededBinary?: string;
     /** Prints the newer version, when this one is behind. */
-    outdatedCommand?: string;
+    newerVersionCommand?: string;
     needsSudo?: boolean;
     dependsOn?: Many<Program>;
     /** Binaries it installs, and the folder each is in (`{ brew: "/opt/homebrew/bin" }`); true for one already on PATH. */
@@ -166,7 +156,7 @@ declare module "loadout" {
     /** Folders put first on PATH for its own commands, for a tool that lands where a fresh shell doesn't look yet. */
     searchPath?: string[];
     /** Its own outdated check, for a program no installer's oracle covers. */
-    outdatedCommand?: string;
+    newerVersionCommand?: string;
     /** Upgrades this program alone. */
     upgradeCommand?: string;
     /** The repo module that says whether it's behind, and updates it: `() => import("./.loadout/x.ts")`. */

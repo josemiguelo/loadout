@@ -1,15 +1,17 @@
 // The coretest module builds the core tests' manifests the way a repo's
 // declarations do: a ManifestDraft through assembleWithoutFiles, so
-// built-ins, flattening and validation are the production path (contract
+// flattening and validation are the production path (contract
 // 10). TEST-ONLY. A draft that doesn't assemble throws, failing the test.
 
 import { assembleWithoutFiles, newManifestDraft } from "../../assemble/index.ts";
+import { testInstallers } from "./installers.ts";
 import {
   type Installer,
   type InstallVariant,
   type MachineConfig,
   type Manifest,
   newInstaller,
+  newManifest,
   newInstallVariant,
   newMachineConfig,
   newOutdatedSource,
@@ -27,7 +29,7 @@ import {
 
 /** Draft is what a test declares; every declaration's origin is the root unless it says otherwise. */
 export class Draft {
-  readonly d = newManifestDraft();
+  readonly d = newManifestDraft({ manifest: newManifest({ installers: testInstallers() }) });
 
   /** meta names the repo and its floor ("" = none). */
   meta(name: string, minToolVersion: string): void {
@@ -115,7 +117,7 @@ export function version(command: string, regex: string): VersionCheck {
 
 /**
  * example is the shared fixture (EXAMPLE_MANIFEST): three installers of its
- * own (replacing the built-ins of their names, so commands stay short), git
+ * own (replacing the test installers of their names), git
  * and ripgrep through them, rustup by its own command, a dotfiles script no
  * machine runs, and two machines.
  */

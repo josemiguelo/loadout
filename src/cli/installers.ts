@@ -9,16 +9,14 @@ import { Style } from "./style.ts";
 import { padEnd, codePointCount } from "./table.ts";
 
 /**
- * newInstallersCmd is what `install_via = [dnf]` actually means. Installers
- * ship with loadout and are merged under the repo's own, so this is where
- * you see which definition won. To own a built-in, declare an installer of
- * the same name.
+ * newInstallersCmd is what `installWith: [brewInstaller]` actually means: the
+ * installers the repo declares, and what each one runs.
  */
 export function newInstallersCmd(): Command {
   return subcommand(
     "list",
     commandHelp(
-      "Show the install mechanisms available to this repo: loadout's built-ins plus your own.",
+      "Show the installers this repo declares.",
       "[name]     print one installer's full definition",
     ),
     [{ name: "name", help: "Installer to describe", optional: true }],
@@ -28,15 +26,11 @@ export function newInstallersCmd(): Command {
 
 async function runInstallers(args: string[]): Promise<void> {
   const manifest = appCtx().loadManifest();
-  // Style AFTER padding — escape codes would break the column width.
-  const source = (key: string, width: number) =>
-    manifest.builtinInstallers.includes(key) ? Style.dim(padEnd("built-in", width)) : Style.machine(padEnd("repo", width));
-
   if (args.length === 1) {
     const single = args[0]!;
     const installer = manifest.installers.get(single);
     if (installer === undefined) throw usageErr("Unknown installer '" + single + "' (see: loadout installer list)");
-    echo(Style.header("installer ") + Style.bold(single) + "  " + source(single, 0));
+    echo(Style.header("installer ") + Style.bold(single));
     const rows: Row[] = [];
     const add = (label: string, value: string | undefined) => {
       if (value !== undefined) rows.push({ label, value });
@@ -48,8 +42,8 @@ async function runInstallers(args: string[]): Promise<void> {
     if (installer.sudo) rows.push({ label: "needsSudo", value: "yes — a run that installs or upgrades through it asks for the password first" });
     add("checkCommand", installer.check);
     add("versionRegex", installer.regex === undefined ? undefined : "/" + installer.regex + "/");
-    add("outdatedCommand", installer.outdated);
-    add("allOutdatedCommand", installer.outdatedAll);
+    add("newerVersionCommand", installer.outdated);
+    add("listOutdatedCommand", installer.outdatedAll);
     if (installer.requires.length > 0) rows.push({ label: "needs", value: installer.requires.join(", ") });
     echoLabelled(rows);
     return;
@@ -63,11 +57,9 @@ async function runInstallers(args: string[]): Promise<void> {
   let nameWidth = 9;
   for (const n of names) nameWidth = Math.max(nameWidth, codePointCount(n));
   nameWidth += 2;
-  echo(Style.header("  " + padEnd("INSTALLER", nameWidth) + "SOURCE    INSTALL"));
+  echo(Style.header("  " + padEnd("INSTALLER", nameWidth) + "INSTALL"));
   for (const key of names) {
     const install = manifest.installers.get(key)!.install ?? "(no install command)";
-    echo("  " + padEnd(key, nameWidth) + source(key, 10) + Style.dim(install));
+    echo("  " + padEnd(key, nameWidth) + Style.dim(install));
   }
-  echo("");
-  echo(Style.dim("  A repo installer of the same name replaces the built-in."));
 }

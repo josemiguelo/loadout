@@ -5,9 +5,9 @@ top-down, first fit wins:
 
 1. Standard package → `installWith: [dnfInstaller, brewInstaller, …]` listing ONLY installers
    where the claim is true (it's unverified; a false entry is a mappable
-   lie). The installer usually ships with loadout (`loadout installer list`;
-   the SDK exports it); declare one only to add a mechanism or replace a
-   built-in.
+   lie). The repo declares its installers (`loadout installer list`; a
+   child also has its parent's); import one from the file that declares it,
+   and declare a new one only for a new mechanism.
 2. Different package id → that installer configured where it's named:
    `brewCaskInstaller({ packageName: "gcloud-cli" })`, `flatpakInstaller({ packageName:
    "md.obsidian.Obsidian" })`.

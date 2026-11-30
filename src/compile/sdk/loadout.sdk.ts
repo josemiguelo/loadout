@@ -101,18 +101,6 @@ function split(given: object, params: readonly string[]) {
   return { settings: settings as VariantSpec, values };
 }
 
-/** The built-in installers: shipped with loadout, `loadout installer list` lists them. */
-export const aptInstaller = installerRef("apt");
-export const brewInstaller = installerRef("brew");
-export const brewCaskInstaller = installerRef("brew-cask");
-export const dnfInstaller = installerRef("dnf");
-export const dnfCoprInstaller = installerRef("dnf-copr", ["copr"]);
-export const dnfRepoInstaller = installerRef("dnf-repo", ["repofile"]);
-export const flatpakInstaller = installerRef("flatpak");
-export const omarchyInstaller = installerRef("omarchy");
-export const omarchyAurInstaller = installerRef("omarchy-aur");
-export const pacmanInstaller = installerRef("pacman");
-
 // ─── where a declaration is ─────────────────────────────────────────────
 
 type JSON = Record<string, unknown>;
@@ -309,28 +297,29 @@ const distinct = <T>(xs: T[]) => [...new Set(xs)];
 // ─── installers ─────────────────────────────────────────────────────────
 
 export type InstallerSpec<Param extends string = string> = {
-  /** The binary that must be there for it to work. */
+  /** The command that must exist before this installer can be used: `"brew"`. */
   neededBinary?: string;
-  /** What a program calls it with, besides the settings every installer takes (`brewTap({ tap: "…" })`); `{tap}` in the commands. */
+  /** Values each program gives when it uses the installer (`brewTap({ tap: "…" })`), filled into the commands as `{tap}`. */
   installerParams?: readonly Param[];
-  /** Installs `{packageName}`. */
+  /** Installs one package, `{packageName}`. */
   installCommand?: string;
-  /** Prints `{packageName}`'s version. */
+  /** Prints `{packageName}`'s installed version; fails when it isn't installed. */
   checkCommand?: string;
-  /** Reads the version, as its first group, from what checkCommand prints. */
+  /** Finds the version, as its first group, in what the check and outdated commands print; the first dotted number when unset. */
   versionRegex?: RegExp;
-  /** Prints one package's newer version, when it's behind. */
-  outdatedCommand?: string;
-  /** Lists every package that's behind. */
-  allOutdatedCommand?: string;
-  /** Upgrades everything it installed. */
+  /** Prints one package's newer version, when it's behind. For a tool that can't list them all: listOutdatedCommand wins. */
+  newerVersionCommand?: string;
+  /** Lists every package that's behind, one `<package> <candidate>` line each. */
+  listOutdatedCommand?: string;
+  /** Upgrades everything it installed. Installers with the same command upgrade once. */
   upgradeCommand?: string;
+  /** Its commands call sudo from inside without saying so: the password is asked for before the run. */
   needsSudo?: boolean;
   /** Why it stays although nothing uses it. */
   keepUnused?: string;
 };
 
-const installerSpecSettings: Record<keyof InstallerSpec, true> = { neededBinary: true, installerParams: true, installCommand: true, checkCommand: true, versionRegex: true, outdatedCommand: true, allOutdatedCommand: true, upgradeCommand: true, needsSudo: true, keepUnused: true };
+const installerSpecSettings: Record<keyof InstallerSpec, true> = { neededBinary: true, installerParams: true, installCommand: true, checkCommand: true, versionRegex: true, newerVersionCommand: true, listOutdatedCommand: true, upgradeCommand: true, needsSudo: true, keepUnused: true };
 
 export function installer<const Param extends string = never>(name: string, spec: InstallerSpec<Param>): Installer<Param> {
   const at = caller();
@@ -344,8 +333,8 @@ export function installer<const Param extends string = never>(name: string, spec
     install: spec.installCommand,
     check: spec.checkCommand,
     regex: regexSource(spec.versionRegex, at) ?? VERSION_REGEX,
-    outdated: spec.outdatedCommand,
-    "outdated-all": spec.allOutdatedCommand,
+    outdated: spec.newerVersionCommand,
+    "outdated-all": spec.listOutdatedCommand,
     upgrade: spec.upgradeCommand,
     sudo: spec.needsSudo,
     origin: originOf(at.file) || undefined,
@@ -377,7 +366,7 @@ export type VariantSpec = {
   /** The binary that must be there first, when it isn't the installer's. */
   neededBinary?: string;
   /** Prints the newer version, when this one is behind. */
-  outdatedCommand?: string;
+  newerVersionCommand?: string;
   needsSudo?: boolean;
   dependsOn?: Many<Program>;
   /** Binaries it installs, and the folder each is in (`{ brew: "/opt/homebrew/bin" }`); true for one already on PATH. */
@@ -404,7 +393,7 @@ export function custom(a: string | VariantSpec, b?: VariantSpec): VariantEntry {
   return typeof a === "string" ? { kind: "variant", key: a, way: a, spec: b!, at: caller() } : { kind: "variant", key: "custom", way: "custom", spec: a, at: caller() };
 }
 
-const variantSpecSettings: Record<keyof VariantSpec, true> = { packageName: true, installCommand: true, module: true, versionCommand: true, isInstalled: true, versionRegex: true, neededBinary: true, outdatedCommand: true, needsSudo: true, dependsOn: true, addsToPath: true, keepUnused: true };
+const variantSpecSettings: Record<keyof VariantSpec, true> = { packageName: true, installCommand: true, module: true, versionCommand: true, isInstalled: true, versionRegex: true, neededBinary: true, newerVersionCommand: true, needsSudo: true, dependsOn: true, addsToPath: true, keepUnused: true };
 
 function variantJSON(what: string, v: VariantSpec, values: Record<string, string> | undefined, at: Place, program: Place): JSON {
   onlyKnown(what, v, variantSpecSettings, at);
@@ -430,7 +419,7 @@ function variantJSON(what: string, v: VariantSpec, values: Record<string, string
     regex,
     present,
     probe: v.neededBinary,
-    outdated: v.outdatedCommand,
+    outdated: v.newerVersionCommand,
     with: values,
     // An explicit `needsSudo: false` is kept: it overrides the installer's.
     sudo: v.needsSudo === undefined ? undefined : v.needsSudo,
@@ -467,7 +456,7 @@ export type ProgramSpec<W extends Way = Way> = {
   /** Folders put first on PATH for its own commands, for a tool that lands where a fresh shell doesn't look yet. */
   searchPath?: string[];
   /** Its own outdated check, for a program no installer's oracle covers. */
-  outdatedCommand?: string;
+  newerVersionCommand?: string;
   /** Upgrades this program alone. */
   upgradeCommand?: string;
   /** The repo module that says whether it's behind, and updates it: `() => import("./.loadout/x.ts")`. */
@@ -478,16 +467,16 @@ export type ProgramSpec<W extends Way = Way> = {
   keepUnused?: string;
 };
 
-const programSpecSettings: Record<keyof ProgramSpec, true> = { description: true, tags: true, dependsOn: true, installWith: true, versionCommand: true, versionRegex: true, searchPath: true, outdatedCommand: true, upgradeCommand: true, updates: true, canWait: true, keepUnused: true };
+const programSpecSettings: Record<keyof ProgramSpec, true> = { description: true, tags: true, dependsOn: true, installWith: true, versionCommand: true, versionRegex: true, searchPath: true, newerVersionCommand: true, upgradeCommand: true, updates: true, canWait: true, keepUnused: true };
 
 export function program<const W extends Way>(name: string, spec: ProgramSpec<W>): Program<CustomName<W>> {
   const at = caller();
   const what = `program '${name}'`;
   onlyKnown(what, spec, programSpecSettings, at);
   if (spec.versionRegex !== undefined && spec.versionCommand === undefined) fail(`${what}: versionRegex reads versionCommand's output: set it too`, at);
-  conflict(what, spec, ["outdatedCommand", "updates"], at);
+  conflict(what, spec, ["newerVersionCommand", "updates"], at);
   conflict(what, spec, ["upgradeCommand", "updates"], at);
-  if (spec.upgradeCommand !== undefined && spec.outdatedCommand === undefined) fail(`${what}: upgradeCommand moves the program outdatedCommand says is behind: set it too`, at);
+  if (spec.upgradeCommand !== undefined && spec.newerVersionCommand === undefined) fail(`${what}: upgradeCommand moves the program newerVersionCommand says is behind: set it too`, at);
   const install: JSON = {};
   for (const entry of spec.installWith) {
     const key = entry.kind === "installer" ? entry.name : entry.key;
@@ -516,8 +505,8 @@ export function program<const W extends Way>(name: string, spec: ProgramSpec<W>)
     outdated:
       spec.updates !== undefined
         ? Object.assign(updates, { command: "" })
-        : spec.outdatedCommand !== undefined
-          ? clean({ command: spec.outdatedCommand, upgrade: spec.upgradeCommand })
+        : spec.newerVersionCommand !== undefined
+          ? clean({ command: spec.newerVersionCommand, upgrade: spec.upgradeCommand })
           : undefined,
     path: spec.searchPath,
     later: reason(what, spec.canWait, at),

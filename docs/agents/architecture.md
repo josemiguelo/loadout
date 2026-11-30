@@ -31,10 +31,9 @@ src/
     stdlib.ts      UTF-8 byte string order, Unicode whitespace, `/` path
                    cleaning and joining, and OS error wording (fileError)
     fsys.ts        RepoFS: dirFS(root), mapFS({...}) for tests
-    installerlibrary.ts  the built-in installers, as values
     chezmoidata.ts the templates' data file and partial (chezmoiPartial)
     machinedata.ts data merged, validated, compared; glob.ts: globMatches, globExpand
-  assemble/    ManifestDraft -> Manifest: built-ins merged, installer
+  assemble/    ManifestDraft -> Manifest: installer
                requires applied, profiles flattened (contract 2), validated,
                file: paths checked through a RepoFS, maps sorted;
                installOrder/scriptOrder (ties by name). assembleWithoutFiles is

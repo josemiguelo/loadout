@@ -4,8 +4,6 @@ import {
   dataLines,
   decodeLock,
   encodeLock,
-  installerLibrary,
-  installerLibraryNames,
   isSortedStrings,
   jsonEqual,
   jsonString,
@@ -24,6 +22,7 @@ import {
   newMeta,
   newOutdatedSource,
   newParentLayout,
+  plus,
   newProgram,
   newRepoLayout,
   newScriptStep,
@@ -38,9 +37,10 @@ import {
 import { contains, custom, data, fsWith, install, machine, pm, profile, programs, via } from "./testhelpers.ts";
 import { assemble, assembleWithoutFiles, checkFiles, installOrder, type ManifestDraft, newManifestDraft, scriptOrder } from "./assemble.ts";
 import { runs } from "../core/coretest/coretest.ts";
+import { testInstallers } from "../core/coretest/installers.ts";
 
 // What assemble makes of a repo's declarations: validation, profile
-// flattening (contract 2), data, `file:` paths, the built-ins. Drafts are
+// flattening (contract 2), data, `file:` paths, installers. Drafts are
 // built by hand, as the front end would fill them (and as a lock could hold
 // mistakes no front end writes).
 
@@ -70,13 +70,13 @@ function refusal(d: ManifestDraft, ...files: string[]): string {
 
 /** draftRefusal is a draft no front end could write (unknown names, missing regexes), as a lock could hold one. */
 function draftRefusal(manifest: Partial<Manifest>, ...profiles: [string, MachineConfig][]): string {
-  const m = newManifest({ ...manifest, layout: newRepoLayout({ state: "state" }) });
+  const m = newManifest({ ...manifest, installers: plus(testInstallers(), manifest.installers ?? new Map()), layout: newRepoLayout({ state: "state" }) });
   return errorOf(() => assembleWithoutFiles(newManifestDraft({ manifest: m, profiles: mapOf(...profiles) }))).message;
 }
 
 /** draft is a ManifestDraft of the manifest's fields given. */
 function draft(m: Partial<Manifest>, rest: Partial<ManifestDraft> = {}): ManifestDraft {
-  return newManifestDraft({ manifest: newManifest(m), ...rest });
+  return newManifestDraft({ manifest: newManifest({ ...m, installers: plus(testInstallers(), m.installers ?? new Map()) }), ...rest });
 }
 
 const p = newProgram;
@@ -547,9 +547,9 @@ describe("files and origins", () => {
       draft({ programs: programs(["code", dnfRepo("file:repos/code.repo", "programs/apps")], ["teams", dnfRepo("https://example.com/teams.repo", "programs/apps")]) }),
       "programs/apps/repos/code.repo",
     );
-    contains(resolveInstall(manifest, "code", "dnf-repo").command!, "--from-repofile=$LOADOUT_REPO/programs/apps/repos/code.repo");
+    contains(resolveInstall(manifest, "code", "dnf-repo").command!, "--repo=$LOADOUT_REPO/programs/apps/repos/code.repo");
     // Unmarked values (a URL) pass through as written.
-    contains(resolveInstall(manifest, "teams", "dnf-repo").command!, "--from-repofile=https://example.com/teams.repo");
+    contains(resolveInstall(manifest, "teams", "dnf-repo").command!, "--repo=https://example.com/teams.repo");
     contains(
       refusal(draft({ programs: programs(["code", dnfRepo("file:repos/code.repo", "programs/apps")]) })),
       "programs.code.install.dnf-repo.with.repofile: file 'repos/code.repo' not found (relative to programs/apps/)",
@@ -587,7 +587,7 @@ describe("a child repo's parent", () => {
     const d = draft({ programs: programs(["code", dnfRepo("file:repos/code.repo", "parent:programs/apps")]) });
     const manifest = inChild(d, "parent:programs/apps/repos/code.repo");
     // The built-in dnf-repo runs in the child: the path can't lean on LOADOUT_REPO.
-    contains(resolveInstall(manifest, "code", "dnf-repo").command!, "--from-repofile=$LOADOUT_PARENT/programs/apps/repos/code.repo");
+    contains(resolveInstall(manifest, "code", "dnf-repo").command!, "--repo=$LOADOUT_PARENT/programs/apps/repos/code.repo");
     const err = errorOf(() => inChild(d, "programs/apps/repos/code.repo"));
     contains(err.message, "programs.code.install.dnf-repo.with.repofile: file 'repos/code.repo' not found (relative to parent:programs/apps/)");
   });
@@ -609,6 +609,14 @@ describe("a child repo's parent", () => {
   });
 });
 
+test("a lock naming shipped installers still reads, and drops them", () => {
+  const manifest = inRepo(draft({ programs: programs(["jq", p({ install: via("brew") })]) }));
+  const text = encodeLock({ format: 0, toolVersion: "1.0.0", sources: "abc", manifest });
+  const older = text.replace('"installers": {', '"builtinInstallers": ["brew"],\n    "installers": {');
+  expect(older).not.toBe(text);
+  expect(encodeLock(decodeLock(older))).toBe(text);
+});
+
 test("the lock round-trips", () => {
   const manifest = inRepo(
     draft({ programs: programs(["jq", p({ install: via("brew") })]), machines: mapOf(machine("m", { pm: pm("jq", "brew") })) }),
@@ -617,33 +625,17 @@ test("the lock round-trips", () => {
   expect(encodeLock(decodeLock(text))).toBe(text);
 });
 
-// ─── built-ins (contract 13) ───────────────────────────────────────────
+// ─── installers (contract 13) ──────────────────────────────────────────
 
-describe("built-ins", () => {
-  test("built-ins resolve without being declared", () => {
-    const manifest = inRepo(draft({ programs: programs(["ripgrep", p({ install: via("dnf") })]) }));
-    const r = resolveInstall(manifest, "ripgrep", "dnf");
-    expect([r.command, r.check!.command, r.probe]).toEqual(["sudo dnf install -y ripgrep", "rpm -q ripgrep", "dnf"]);
-    expect(manifest.builtinInstallers).toContain("dnf");
-    expect(isSortedStrings(manifest.builtinInstallers)).toBe(true);
-    expect(isSortedStrings([...manifest.installers.keys()])).toBe(true);
-  });
-
-  test("a repo installer replaces the built-in of the same name", () => {
-    const manifest = inRepo(
-      draft({
-        installers: mapOf(["dnf", inst({ probe: "dnf", install: "sudo dnf5 install -y {packageName}" })]),
-        programs: programs(["ripgrep", p({ install: via("dnf") })]),
-      }),
+describe("installers", () => {
+  test("a repo has the installers it declares, and no others", () => {
+    const manifest = assembleWithoutFiles(
+      newManifestDraft({ manifest: newManifest({ layout: newRepoLayout({ state: "state" }), installers: mapOf(["mine", inst({ install: "mine add {packageName}" })]) }) }),
     );
-    expect(resolveInstall(manifest, "ripgrep", "dnf").command).toBe("sudo dnf5 install -y ripgrep");
-    // Replaced outright, not merged: the built-in's oracle is gone with it.
-    expect(manifest.builtinInstallers).not.toContain("dnf");
-    expect(manifest.installers.get("dnf")!.outdatedAll).toBeUndefined();
-    expect(manifest.builtinInstallers).toContain("brew");
+    expect([...manifest.installers.keys()]).toEqual(["mine"]);
   });
 
-  test("a requirement on a built-in keeps it built in", () => {
+  test("a requirement said apart joins the installer", () => {
     const manifest = inRepo(
       draft(
         {
@@ -657,37 +649,8 @@ describe("built-ins", () => {
       "setup-dnf.sh",
     );
     expect(manifest.installers.get("dnf")!.requires).toEqual(["setup-dnf"]);
-    expect(manifest.builtinInstallers).toContain("dnf");
+    expect(isSortedStrings([...manifest.installers.keys()])).toBe(true);
     contains(refusal(newManifestDraft({ requires: mapOf(["ghost", ["x"]]) })), "requires on unknown installer 'ghost'");
-  });
-
-  test("the shipped library is usable", () => {
-    const installers = installerLibrary();
-    for (const name of ["dnf", "apt", "pacman", "omarchy", "omarchy-aur", "brew", "brew-cask", "flatpak"]) {
-      expect(installers.has(name)).toBe(true);
-    }
-    for (const [name, i] of installers) {
-      expect([name, i.probe !== undefined]).toEqual([name, true]);
-      expect([name, i.install?.includes("{packageName}")]).toEqual([name, true]);
-      expect([name, i.check?.includes("{packageName}")]).toEqual([name, true]);
-      // A batch oracle always wins over the per-pkg one: both would ship dead config.
-      expect([name, i.outdated]).toEqual([name, undefined]);
-    }
-    expect(installerLibraryNames()).toEqual(["dnf", "brew", "brew-cask", "flatpak", "dnf-repo", "dnf-copr", "pacman", "omarchy", "omarchy-aur", "apt"]);
-  });
-
-  test("the shipped mechanisms share their sweeps", () => {
-    // `upgrade` dedupes steps by command: the dnf mechanisms must spell
-    // theirs identically, and refresh (the oracle reads a local cache).
-    const installers = installerLibrary();
-    for (const name of ["dnf", "dnf-repo", "dnf-copr"]) expect(installers.get(name)!.upgrade).toBe("sudo dnf upgrade --refresh -y");
-    // Omarchy's update upgrades repo and AUR packages alike, never a bare pacman -Syu.
-    for (const name of ["omarchy", "omarchy-aur"]) {
-      const i = installers.get(name)!;
-      expect([i.upgrade, i.probe]).toEqual(["omarchy update -y", "omarchy"]);
-    }
-    expect(installers.get("omarchy")!.install).toBe("omarchy pkg add {packageName}");
-    expect(installers.get("omarchy-aur")!.install).toBe("omarchy pkg aur add {packageName}");
   });
 });
 
@@ -709,13 +672,7 @@ test("the refusal lists every error", () => {
 test("the real lock reassembles to itself", () => {
   const text = readFileSync(import.meta.dir + "/testdata/loadout.lock.json", "utf8");
   const lock = decodeLock(text);
-  // The lock as a draft: built-ins taken out again, their requirements kept.
-  const d = newManifestDraft({ manifest: { ...lock.manifest, installers: new Map(lock.manifest.installers), builtinInstallers: [] } });
-  for (const name of lock.manifest.builtinInstallers) {
-    const req = lock.manifest.installers.get(name)?.requires ?? [];
-    if (req.length > 0) d.requires.set(name, req);
-    d.manifest.installers.delete(name);
-  }
+  const d = newManifestDraft({ manifest: lock.manifest });
   // Machines are flat already: what they extend adds nothing.
   for (const config of lock.manifest.machines.values()) {
     for (const name of config.extends) d.profiles.set(name, newMachineConfig({ label: "profile '" + name + "'" }));

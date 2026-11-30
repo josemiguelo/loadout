@@ -142,7 +142,6 @@ export function unusedWarnings(
     staleSpare("script '" + name + "'", who);
   }
   for (const name of manifest.installers.keys()) {
-    if (manifest.builtinInstallers.includes(name)) continue;
     if (installerUsers.has(name)) staleSpare("installer '" + name + "'", "a program a machine installs");
     else unused("installer '" + name + "'", "installer '" + name + "' installs nothing a machine uses");
   }

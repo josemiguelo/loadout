@@ -40,39 +40,47 @@ import t15 from "./scaffold/child-configs/tsconfig.json" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
 import t16 from "./scaffold/init/.gitignore" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t17 from "./scaffold/init/loadout.ts" with { type: "text" };
+import t17 from "./scaffold/init/installers/apt.loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t18 from "./scaffold/init/machines/data.ts" with { type: "text" };
+import t18 from "./scaffold/init/installers/brew.loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t19 from "./scaffold/init/machines/machines.loadout.ts" with { type: "text" };
+import t19 from "./scaffold/init/loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t20 from "./scaffold/init/machines/state/.gitkeep" with { type: "text" };
+import t20 from "./scaffold/init/machines/data.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t21 from "./scaffold/init/maintenance/.gitkeep" with { type: "text" };
+import t21 from "./scaffold/init/machines/machines.loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t22 from "./scaffold/init/package.json" with { type: "text" };
+import t22 from "./scaffold/init/machines/state/.gitkeep" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t23 from "./scaffold/init/programs/cli.loadout.ts" with { type: "text" };
+import t23 from "./scaffold/init/maintenance/.gitkeep" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t24 from "./scaffold/init/tsconfig.json" with { type: "text" };
+import t24 from "./scaffold/init/package.json" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t25 from "./scaffold/init-configs/.chezmoiroot" with { type: "text" };
+import t25 from "./scaffold/init/programs/cli.loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t26 from "./scaffold/init-configs/.gitignore" with { type: "text" };
+import t26 from "./scaffold/init/tsconfig.json" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t27 from "./scaffold/init-configs/loadout.ts" with { type: "text" };
+import t27 from "./scaffold/init-configs/.chezmoiroot" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t28 from "./scaffold/init-configs/loadouts/private_dot_config/.ripgrep.loadout.ts" with { type: "text" };
+import t28 from "./scaffold/init-configs/.gitignore" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t29 from "./scaffold/init-configs/machines/data.ts" with { type: "text" };
+import t29 from "./scaffold/init-configs/loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t30 from "./scaffold/init-configs/machines/machines.loadout.ts" with { type: "text" };
+import t30 from "./scaffold/init-configs/loadouts/.installers/apt.loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t31 from "./scaffold/init-configs/machines/state/.gitkeep" with { type: "text" };
+import t31 from "./scaffold/init-configs/loadouts/.installers/brew.loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t32 from "./scaffold/init-configs/package.json" with { type: "text" };
+import t32 from "./scaffold/init-configs/loadouts/private_dot_config/.ripgrep.loadout.ts" with { type: "text" };
 // @ts-ignore a text import's default is the file's text
-import t33 from "./scaffold/init-configs/tsconfig.json" with { type: "text" };
+import t33 from "./scaffold/init-configs/machines/data.ts" with { type: "text" };
+// @ts-ignore a text import's default is the file's text
+import t34 from "./scaffold/init-configs/machines/machines.loadout.ts" with { type: "text" };
+// @ts-ignore a text import's default is the file's text
+import t35 from "./scaffold/init-configs/machines/state/.gitkeep" with { type: "text" };
+// @ts-ignore a text import's default is the file's text
+import t36 from "./scaffold/init-configs/package.json" with { type: "text" };
+// @ts-ignore a text import's default is the file's text
+import t37 from "./scaffold/init-configs/tsconfig.json" with { type: "text" };
 
 /** scaffoldTexts is every scaffold's files by kind: path in the scaffold (a template) to its text. */
 export const scaffoldTexts: Record<string, Record<string, string>> = {
@@ -98,24 +106,28 @@ export const scaffoldTexts: Record<string, Record<string, string>> = {
   },
   "init": {
     ".gitignore": t16 as unknown as string,
-    "loadout.ts": t17 as unknown as string,
-    "machines/data.ts": t18 as unknown as string,
-    "machines/machines.loadout.ts": t19 as unknown as string,
-    "machines/state/.gitkeep": t20 as unknown as string,
-    "maintenance/.gitkeep": t21 as unknown as string,
-    "package.json": t22 as unknown as string,
-    "programs/cli.loadout.ts": t23 as unknown as string,
-    "tsconfig.json": t24 as unknown as string,
+    "installers/apt.loadout.ts": t17 as unknown as string,
+    "installers/brew.loadout.ts": t18 as unknown as string,
+    "loadout.ts": t19 as unknown as string,
+    "machines/data.ts": t20 as unknown as string,
+    "machines/machines.loadout.ts": t21 as unknown as string,
+    "machines/state/.gitkeep": t22 as unknown as string,
+    "maintenance/.gitkeep": t23 as unknown as string,
+    "package.json": t24 as unknown as string,
+    "programs/cli.loadout.ts": t25 as unknown as string,
+    "tsconfig.json": t26 as unknown as string,
   },
   "init-configs": {
-    ".chezmoiroot": t25 as unknown as string,
-    ".gitignore": t26 as unknown as string,
-    "loadout.ts": t27 as unknown as string,
-    "loadouts/private_dot_config/.ripgrep.loadout.ts": t28 as unknown as string,
-    "machines/data.ts": t29 as unknown as string,
-    "machines/machines.loadout.ts": t30 as unknown as string,
-    "machines/state/.gitkeep": t31 as unknown as string,
-    "package.json": t32 as unknown as string,
-    "tsconfig.json": t33 as unknown as string,
+    ".chezmoiroot": t27 as unknown as string,
+    ".gitignore": t28 as unknown as string,
+    "loadout.ts": t29 as unknown as string,
+    "loadouts/.installers/apt.loadout.ts": t30 as unknown as string,
+    "loadouts/.installers/brew.loadout.ts": t31 as unknown as string,
+    "loadouts/private_dot_config/.ripgrep.loadout.ts": t32 as unknown as string,
+    "machines/data.ts": t33 as unknown as string,
+    "machines/machines.loadout.ts": t34 as unknown as string,
+    "machines/state/.gitkeep": t35 as unknown as string,
+    "package.json": t36 as unknown as string,
+    "tsconfig.json": t37 as unknown as string,
   },
 };
