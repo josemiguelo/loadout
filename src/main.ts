@@ -40,7 +40,7 @@ async function run(args: readonly string[]): Promise<number> {
 }
 
 /**
- * report is err as loadout's exit (contract 9): every refusal and OS error
+ * report is err as loadout's exit (docs/agents/architecture.md#errors-are-one-line): every refusal and OS error
  * is one clean `error: <message>` line, never a stack trace.
  */
 function report(err: unknown): number {

@@ -3,7 +3,7 @@ import { atLeast } from "../version.ts";
 import type { ManifestDraft } from "./assemble.ts";
 
 /**
- * draftOver is a child repo's draft (contract 18): child's declarations over
+ * draftOver is a child repo's draft (docs/agents/child-repos.md): child's declarations over
  * parent's. The parent's installers, programs,
  * scripts, outdated sources, profiles and data schema join the child's; its
  * machines don't, and nor do its meta and layout. A name both repos declare

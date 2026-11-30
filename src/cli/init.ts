@@ -16,7 +16,8 @@ import { Style } from "./style.ts";
 // The scaffolds `init` writes, one folder per kind of repo: init (programs/
 // and maintenance/), init-configs (everything in loadouts/, chezmoi's
 // source, each tool's manifest where its files land), child and
-// child-configs (contract 18: a parent block, no example that could clash).
+// child-configs (a parent block, no example that could clash:
+// docs/agents/child-repos.md).
 // File names and contents are templates over ScaffoldVars ({{.Hostname}}
 // and the like). Every scaffold gets the
 // SDKs' types too (typesFiles, in node_modules/@types/loadout), so the

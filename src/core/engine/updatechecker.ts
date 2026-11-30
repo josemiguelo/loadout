@@ -34,7 +34,7 @@ export interface SourceResult {
  * match matters.
  */
 export class UpdateChecker {
-  /** frame is where manifest commands run and what they get (contract 5). */
+  /** frame is where manifest commands run and what they get (docs/agents/declarations.md#how-commands-run). */
   constructor(
     private readonly runner: ProcessRunner,
     private readonly frame: CommandFrame,

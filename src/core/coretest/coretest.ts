@@ -1,7 +1,7 @@
 // The coretest module builds the core tests' manifests the way a repo's
 // declarations do: a ManifestDraft through assembleWithoutFiles, so
-// flattening and validation are the production path (contract
-// 10). TEST-ONLY. A draft that doesn't assemble throws, failing the test.
+// flattening and validation are the production path
+// (docs/agents/architecture.md#one-way-to-load-manifests). TEST-ONLY. A draft that doesn't assemble throws, failing the test.
 
 import { assembleWithoutFiles, newManifestDraft } from "../../assemble/index.ts";
 import { testInstallers } from "./installers.ts";

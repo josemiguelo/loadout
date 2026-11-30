@@ -17,32 +17,16 @@ Cross-compile a release target: `bun build --compile --minify --target=bun-<linu
 
 All suites pass before work is called done. Manual target: the user's live config repo (`$LOADOUT_REPO`, `~/.local/share/chezmoi`). `machine status`, `machine diff` and `--dry-run` against it are fine; installing or removing packages or pushing git needs the user's OK. Opening the home screen writes the machine's state file there.
 
-## Design contract
+## Decisions
 
-Explicit user decisions, numbered (code, the wiki and `.dotfiles` cite them as "contract N"). Read `docs/agents/contract.md` before changing what any of them touches:
-
-1. No package-manager auto-detection: the machine and its profiles choose every variant.
-2. Mapping is membership with strict fail-fast resolution; profiles flatten, then a machine overrides; `data` is a typed schema.
-3. Intent (manifests) and observation (state) never mix; the lock and chezmoi data are generated.
-4. A script is exactly one of `file` or `run`; every path is relative to its declaring file.
-5. Every manifest command runs via `sh -c` in its declaring file's folder, with the `LOADOUT_*` environment.
-6. Programs before scripts, topological, ties by name; sequential.
-7. Status is observation: checks re-run every refresh; a check that couldn't run is `unknown`, not missing.
-8. State files are this machine's only and change only when their content does.
-9. Errors are one `error: ` line; every refusal extends `model.Refusal`.
-10. Product code loads manifests only through `loader.loadRepo` and `forMachine`.
-11. Declarations are written out: consts and helper functions over plain values, by convention.
-12. Scripts are opt-in per machine.
-13. Installers own mechanics; variants refine them. Declared, never inferred.
-14. Versioning: deliberate breaks only, announced in release notes; outputs stay additive.
-15. Converge installs what's missing; `installer upgrade` moves a whole mechanism.
-16. The repo's shape is declared by `loadout.ts` and what it includes, never assumed.
-17. Configs are chezmoi's, observed like everything else.
-18. A child repo inherits a parent; nothing flows back.
+A **Decided** block in `docs/agents/` is an explicit user decision: don't revert it or "improve" it away, and change what it says only with the user's OK, in the same change. Read the topic's doc before changing what it covers.
 
 ## More, when the task needs it
 
-- Module layout and dependency direction, byte-identical outputs, TypeScript conventions, loadout as bun: `docs/agents/architecture.md`.
+- Declaring and resolving machines, scripts and installers, how commands run: `docs/agents/declarations.md`.
+- Observing, execution order, state files, upgrading and versions: `docs/agents/runs.md`.
+- Dotfiles through chezmoi: `docs/agents/configs.md`. Child repos: `docs/agents/child-repos.md`.
+- Errors, loading manifests, module layout and dependency direction, byte-identical outputs, TypeScript conventions, loadout as bun: `docs/agents/architecture.md`.
 - The TypeScript manifests: the SDK, compile, its warnings, gotchas and house style: `docs/agents/typescript.md`.
 - CLI presentation (theme, terminal queries, boxed tables, spinner, the converge pipeline): `docs/agents/cli-output.md`.
 - The home screen, and driving it without a human: `docs/agents/home-screen.md`.
@@ -52,7 +36,7 @@ Explicit user decisions, numbered (code, the wiki and `.dotfiles` cite them as "
 
 ## Writing this knowledge down
 
-Update this knowledge in the same change that makes it true. Add an entry only when it stops a future agent from reverting a deliberate decision (the contract) or rediscovering a costly failure; everything else belongs in the commit message. Put it in the file of its topic, state what is true now, and write a past incident as the rule it produced. Style everywhere (comments, docs, README, wiki): succinct, direct, present tense, no important detail dropped.
+Update this knowledge in the same change that makes it true. Add an entry only when it stops a future agent from reverting a deliberate decision (a **Decided** block) or rediscovering a costly failure; everything else belongs in the commit message. Put it in the file of its topic, the decision and its reason in a **Decided** block above how it works, state what is true now, and write a past incident as the rule it produced. Style everywhere (comments, docs, README, wiki): succinct, direct, present tense, no important detail dropped.
 
 ## Working agreements
 

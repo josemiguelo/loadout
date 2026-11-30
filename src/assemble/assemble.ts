@@ -71,7 +71,8 @@ export function newManifestDraft(d: Partial<ManifestDraft> = {}): ManifestDraft 
 }
 
 /**
- * assemble turns draft into a validated Manifest: profiles flattened into machines (contract 2),
+ * assemble turns draft into a validated Manifest: profiles flattened into machines
+ * (docs/agents/declarations.md#mapping-and-membership),
  * everything checked, and `file:` paths checked against repo (rooted at the
  * repo root) and parent (the parent's checkout, undefined for a repo without
  * one). Shared by compile (which writes the lock) and the binary (which
@@ -534,7 +535,7 @@ function validate(manifest: Manifest): void {
         add(at + " has a check but no regex " + "(give it one, or make it a yes/no check)");
       }
       if (variant.outdated !== undefined && regex === undefined) add(at + " has an outdated command but no regex");
-      // Params are a contract between installer and variant: every
+      // An installer's params and a variant's values match exactly: every
       // declared one must be supplied, and nothing else may be.
       const params = installer?.params ?? [];
       for (const missing of params) {

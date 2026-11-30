@@ -75,7 +75,7 @@ function readWords(args: readonly string[]): Words {
 /**
  * newChezmoiCmd is `loadout chezmoi <command> [args…]`: chezmoi over this
  * repo's configs, from any checkout (`--repo`), as every other command runs
- * it (contract 17). With tool folders it also keeps chezmoi and the folders
+ * it (docs/agents/configs.md). With tool folders it also keeps chezmoi and the folders
  * in step: a path outside $HOME goes to the root source, and what a command
  * that writes the source (re-add, add, merge, chattr, forget) wrote into a
  * build is carried over to the tool's own folder.

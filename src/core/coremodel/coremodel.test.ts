@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { machineStateEqual, newMachineState, osFamilyFromID } from "./coremodel.ts";
 
 // These pin the equality the state store's writeIfChanged relies on
-// (contract 8).
+// (docs/agents/runs.md#state-files).
 
 test("state equality reads schema 0 as the current one and maps in any order", () => {
   const a = newMachineState({

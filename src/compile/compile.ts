@@ -98,7 +98,7 @@ export interface ParentRef {
 
 /**
  * compile is `loadout repo compile` for the repo at root: loadout.ts run with
- * bun (a child's parent too, contract 18), the draft assembled and checked,
+ * bun (a child's parent too: docs/agents/child-repos.md), the draft assembled and checked,
  * the lock (and with configs, the templates' data and partial) written when
  * it changed. The warnings (what no machine uses, transitional scripts
  * every machine has done) come back without their "warning: " prefix; they
@@ -556,7 +556,8 @@ function stateScripts(text: string): Map<string, JSONValue> | undefined {
 /**
  * writeIfChanged writes text to target unless it already holds it: a
  * compile that changed nothing shows nothing in git. Nothing lands outside
- * root: a child's compile never writes into its parent (contract 18).
+ * root: a child's compile never writes into its parent
+ * (docs/agents/child-repos.md).
  */
 export function writeIfChanged(root: string, target: string, text: string): void {
   const clean = cleanPath(target);

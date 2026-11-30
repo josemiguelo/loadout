@@ -113,7 +113,8 @@ test("an unreadable state file warns instead of crashing", () => {
   writeFileSync(root + "/state/m2.json", "{ also broken");
   const store = newStateStore(root, "state", false);
 
-  // read: a crash here reaches the user as a stack trace (contract 9).
+  // read: a crash here reaches the user as a stack trace
+    // (docs/agents/architecture.md#errors-are-one-line).
   expect(store.read("m1")).toBeUndefined();
   const w = store.lastWarnings();
   expect(w.length).toBe(1);

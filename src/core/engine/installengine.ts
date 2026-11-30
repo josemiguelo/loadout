@@ -44,7 +44,7 @@ export interface InstallOutcome {
 
 /**
  * outcomeSuccess is exit 0 AND a re-check that no longer says missing
- * (contract 7); a skipped install never succeeds.
+ * (docs/agents/runs.md#observation); a skipped install never succeeds.
  */
 export function outcomeSuccess(o: InstallOutcome): boolean {
   return o.skippedFor === "" && o.exitCode === 0 && o.stateAfter?.status !== missing;

@@ -41,7 +41,8 @@ export function stepLabel(s: UpgradeStep): string {
 
 // Moving installed programs to newer versions is the one verb that does
 // that. Converging installs what's MISSING and never touches a version
-// that's already there (contract 15); this is the separate, explicit ask.
+// that's already there; this is the separate, explicit ask
+// (docs/agents/runs.md#converging-and-upgrading).
 //
 // Upgrades are always WHOLE-MECHANISM: `dnf upgrade -y`, not `dnf upgrade
 // -y code`. Partial upgrades are unsupported on Arch, discouraged on

@@ -40,7 +40,7 @@ import { runs } from "../core/coretest/coretest.ts";
 import { testInstallers } from "../core/coretest/installers.ts";
 
 // What assemble makes of a repo's declarations: validation, profile
-// flattening (contract 2), data, `file:` paths, installers. Drafts are
+// flattening, data, `file:` paths, installers. Drafts are
 // built by hand, as the front end would fill them (and as a lock could hold
 // mistakes no front end writes).
 
@@ -353,7 +353,8 @@ describe("scripts", () => {
   });
 });
 
-// ─── machines and profiles (contract 2) ────────────────────────────────
+// ─── machines and profiles ─────────────────────────────────────────────
+// docs/agents/declarations.md#mapping-and-membership
 
 describe("machines and profiles", () => {
   test("profiles flatten into machines and are dropped", () => {
@@ -477,7 +478,8 @@ describe("machines and profiles", () => {
   });
 });
 
-// ─── files and origins (contracts 4, 5) ────────────────────────────────
+// ─── files and origins ─────────────────────────────────────────────────
+// docs/agents/declarations.md#scripts-and-paths, #how-commands-run
 
 /** checked is a script whose file is its check too, as the front end writes one. */
 function checked(script: string, origin: string): ScriptStep {
@@ -561,7 +563,8 @@ describe("files and origins", () => {
   });
 });
 
-// ─── a child repo's parent (contract 18) ───────────────────────────────
+// ─── a child repo's parent ─────────────────────────────────────────────
+// docs/agents/child-repos.md
 
 function inChild(d: ManifestDraft, ...files: string[]): Manifest {
   const repo: Record<string, string> = {};
@@ -625,7 +628,8 @@ test("the lock round-trips", () => {
   expect(encodeLock(decodeLock(text))).toBe(text);
 });
 
-// ─── installers (contract 13) ──────────────────────────────────────────
+// ─── installers ────────────────────────────────────────────────────────
+// docs/agents/declarations.md#installers-and-variants
 
 describe("installers", () => {
   test("a repo has the installers it declares, and no others", () => {

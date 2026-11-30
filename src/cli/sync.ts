@@ -75,7 +75,7 @@ async function runSync(a: AppContext, noPush: boolean, message: string | undefin
   if (hasUpstream) await spin("pulling latest changes…", () => repo.pullRebase());
   else echo(Style.dim("No upstream configured; skipping pull."));
 
-  // A child repo (contract 18): the parent its pulled lock names is pulled,
+  // A child repo (docs/agents/child-repos.md): the parent its pulled lock names is pulled,
   // nothing more. A lock this loadout can't read yet waits for the upgrade
   // below, whose sync pulls it.
   a.reloadLayout();

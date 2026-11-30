@@ -1,6 +1,7 @@
 /**
  * Refusal is anything loadout itself refuses to do, reported to the user as
- * a clean `error: <message>` one-liner, never a stack trace (contract 9).
+ * a clean `error: <message>` one-liner, never a stack trace
+ * (docs/agents/architecture.md#errors-are-one-line).
  * main reports any error that is one; a new failure mode extends it rather
  * than relying on someone remembering to add a case.
  */

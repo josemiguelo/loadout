@@ -1,7 +1,7 @@
 // The state file's JSON: every field in declaration order, nulls included,
 // except configs, left out when
 // empty; pretty-printed with a two-space indent. Unknown keys are ignored
-// on read (contract 8).
+// on read (docs/agents/runs.md#state-files).
 
 import { parseDecimal, isJSONObject, type JSONObject, type JSONValue, mapValues, ObjWriter, parseJSON, prettyJSON, primitive } from "../../model/index.ts";
 import {

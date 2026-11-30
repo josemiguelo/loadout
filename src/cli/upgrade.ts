@@ -15,7 +15,7 @@ import { Style } from "./style.ts";
  * newUpgradeCmd is the one verb that moves installed programs to newer
  * versions, and it moves them a whole mechanism at a time: `dnf upgrade
  * -y`, not a package list. Converge installs what's MISSING and never
- * upgrades (contract 15).
+ * upgrades (docs/agents/runs.md#converging-and-upgrading).
  */
 export function newUpgradeCmd(): Command {
   const cmd = subcommand(

@@ -9,7 +9,7 @@
 //   - `<configs>/.chezmoitemplates/loadout/machine`, the partial that picks
 //     this host's table: `includeTemplate "loadout/machine" . | fromJson`.
 //
-// The lock's own layout stays loadout's: these two are the contract.
+// The lock's own layout stays loadout's: templates rely on these two alone.
 
 import { type JSONObject, prettyJSON } from "./json.ts";
 import type { Manifest } from "./manifest.ts";
@@ -29,7 +29,7 @@ export function chezmoiPartialPath(configs: string): string {
  * chezmoiPartial picks this machine's table, or the defaults on a machine
  * nothing declares. The machine is the one loadout runs as: `LOADOUT_MACHINE`
  * (`--machine`'s variable) when set, else the hostname. A machine this
- * repo's data lacks may be a child repo's (contract 18): its table then comes
+ * repo's data lacks may be a child repo's (docs/agents/child-repos.md): its table then comes
  * from the lock of the repo loadout runs on, `LOADOUT_REPO`, so a parent's
  * templates render for it under a plain `chezmoi apply` too. The partial
  * reads loadout's own lock layout, which no user template may: compile writes

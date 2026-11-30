@@ -1,5 +1,5 @@
 // configbuild builds chezmoi's sources from a repo's tool folders
-// (`repo({ dotfiles: { tools, home, root, from } })`, contract 17): every
+// (`repo({ dotfiles: { tools, home, root, from } })`, docs/agents/configs.md): every
 // folder tools matches is a tool, named after its folder; its `home/` is
 // chezmoi source rooted at $HOME and goes into the home build, its `root/`
 // chezmoi source rooted at / and goes into the root build, and `from` (an
@@ -13,7 +13,8 @@
 // committed (a repo ignores them): compile writes them, and so does every
 // command that reads the repo (refreshBuilds), as it writes the SDKs' types.
 // A child repo builds its parent's tool folders into its own
-// .loadout-parent/, since nothing writes under the parent (contract 18).
+// .loadout-parent/, since nothing writes under the parent
+// (docs/agents/child-repos.md).
 //
 // chezmoi commands that write their source (re-add, merge, chattr, forget,
 // add) write into a build: a symlink becomes a file, is renamed or removed,
@@ -377,7 +378,8 @@ export interface Carried {
 
 /**
  * carryOver brings what a chezmoi command did to p's builds over to the
- * tool folders (contract 3: the user ran that command). before is each
+ * tool folders: loadout writes authored files only for a command the user ran
+ * (docs/agents/runs.md#intent-and-observation). before is each
  * build's snapshot from before the command. A symlink turned file is the
  * tool file's new content (re-add, merge, an editor that replaces files),
  * also when chezmoi wrote it before this command (a plain `chezmoi

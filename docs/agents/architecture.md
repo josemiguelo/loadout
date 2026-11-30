@@ -13,11 +13,11 @@ compile, and cli and tui never import each other (they meet in app).
 src/
   main.ts      dispatch to cli's execute; LOADOUT_THEME checked first,
                LOADOUT_HANDOFF's SIGINT trap; every error -> "error: ..." +
-               exit 1 (contract 9), Ctrl-C (InterruptedByUser) -> 130;
+               exit 1 (errors are one line, below), Ctrl-C (InterruptedByUser) -> 130;
                imports tui, which registers the home screen
   version.ts   VERSION (the ONE place it's written), installCommand, atLeast
   model/       a config repo, resolved: what the lock holds and engines read
-    refusal.ts     Refusal, the Error subclass every refusal extends (contract 9);
+    refusal.ts     Refusal, the Error subclass every refusal extends;
                    ManifestException, ToolTooOldException; isRefusal
     manifest.ts    Manifest and its types; resolveInstall/checkFor/
                    dependenciesOf/forMachine (variant × installer resolution),
@@ -34,11 +34,11 @@ src/
     chezmoidata.ts the templates' data file and partial (chezmoiPartial)
     machinedata.ts data merged, validated, compared; glob.ts: globMatches, globExpand
   assemble/    ManifestDraft -> Manifest: installer
-               requires applied, profiles flattened (contract 2), validated,
+               requires applied, profiles flattened (declarations.md), validated,
                file: paths checked through a RepoFS, maps sorted;
                installOrder/scriptOrder (ties by name). assembleWithoutFiles is
                TEST-ONLY. draftover.ts: a child's draft over its parent's
-               (contract 18)
+               (child-repos.md)
   compile/     `loadout repo compile`: the TypeScript manifests
     sdk/loadout.sdk.ts  the SDK, imported as "loadout" (embedded by
                    core/bun, a module of the wrapper's preload): the manifest
@@ -63,7 +63,7 @@ src/
                    partial) only when changed; doneScripts, writeIfChanged
     unused.ts      unusedWarnings, transitionalWarnings
   core/
-    configbuild/   chezmoi's sources built from tool folders (contract 17):
+    configbuild/   chezmoi's sources built from tool folders (configs.md):
                    planBuild (both builds, clashes refused, warnings),
                    writeBuild, refreshBuilds (every command, from
                    AppContext.layout; a child's builds of its parent's
@@ -82,7 +82,7 @@ src/
                    it (tests use fakeexec). capture and inherit (sudo,
                    progress), each taking a ShellCommand (line, cwd, env), run
                    as `sh -c`; manifest commands build one through
-                   CommandFrame (contract 5); exec.line is for
+                   CommandFrame (declarations.md, how commands run); exec.line is for
                    git/probes/self-version. A child killed by a signal reports
                    -1; Ctrl-C in a LOADOUT_HANDOFF child (a home-screen
                    run) rejects with InterruptedByUser once the child exits
@@ -95,7 +95,7 @@ src/
                    describe steps and refuse early), ScriptRunner, ConfigEngine
                    (chezmoi over the repo's configs dir, and root sources
                    applied to / in two passes: units, drift, edited files,
-                   the apply command; contract 17), StatusEngine
+                   the apply command; configs.md), StatusEngine
                    (observes programs, scripts AND configs; all checks
                    concurrent, at most 8, read-only), sudo.ts (commandNeedsSudo,
                    the keepalive), text.ts (compileRegex: a manifest's RE2 regex
@@ -146,6 +146,21 @@ src/
     term/      the run panel: one command in a PTY (Bun.Terminal), its
                screen kept by @xterm/headless
 ```
+
+## Errors are one line
+
+> **Decided.** `error: ...`, never a stack trace or a panic. Every refusal
+> extends `model.Refusal`, and `src/main.ts` prints any error that reaches it
+> that way (an OS error too), so a new failure type needs no new case. A test
+> asserts that every refusal type extends it (`loader.test.ts`).
+
+## One way to load manifests
+
+> **Decided.** Product code loads them with `loader.loadRepo` (the lock,
+> checked) and sees them through `forMachine` (its script variants picked);
+> `AppContext.loadManifest` does both. `assemble.assembleWithoutFiles` and
+> `coretest.manifestOf` are for tests only: they skip the `file:` checks, and
+> everything else is the production path.
 
 ## Dependencies and encoding
 

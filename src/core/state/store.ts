@@ -10,7 +10,8 @@ import { decode, encode } from "./codec.ts";
  * StateStore reads and writes `<state>/<machine>.json` files inside the
  * config repo, where stateDirName is the `layout state` directory. Each
  * machine only ever writes its own file; all files are read for diffing. A
- * child repo's parent's store is read-only (contract 18): a write to it is a bug.
+ * child repo's parent's store is read-only: a write to it is a bug
+ * (docs/agents/child-repos.md).
  */
 export class StateStore {
   private readonly stateDir: string;
@@ -75,7 +76,8 @@ export class StateStore {
   /**
    * decode reads one state file, or undefined with a warning when it can't
    * be used. State is generated and disposable, so a file we can't read is
-   * a warning and a skip — never a crash (contract 9) and never silence (the
+   * a warning and a skip — never a crash
+   * (docs/agents/architecture.md#errors-are-one-line) and never silence (the
    * machine would just vanish from `diff`).
    */
   private decode(path: string): MachineState | undefined {
@@ -133,7 +135,8 @@ export class StateStore {
   /**
    * writeChanged writes state unless it says what previous (the file it
    * refreshed, undefined for none) did, its timestamp aside: updatedAt (and
-   * git history) stays put when nothing real changed (contract 8). It is
+   * git history) stays put when nothing real changed
+   * (docs/agents/runs.md#state-files). It is
    * the state now on disk.
    */
   writeChanged(previous: MachineState | undefined, state: MachineState): MachineState {
@@ -151,7 +154,8 @@ export function newStateStore(repoRoot: string, stateDirName: string, readOnly: 
 /**
  * writeIfChanged writes text to target unless it already holds it, so a
  * compile that changed nothing shows nothing in git. Nothing lands outside
- * repoRoot: a child's compile never writes into its parent (contract 18).
+ * repoRoot: a child's compile never writes into its parent
+ * (docs/agents/child-repos.md).
  */
 export function writeIfChanged(repoRoot: string, target: string, text: string): void {
   const root = trimRight(cleanPath(repoRoot), "/") + "/";

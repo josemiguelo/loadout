@@ -182,7 +182,8 @@ test("a newer minor's field is refused by version, not by the field", () => {
   contains(refusal(root), "was compiled by loadout " + newer, "run: loadout self upgrade");
 });
 
-// ─── a child repo's parent (contract 18) ─────────────────────────
+// ─── a child repo's parent ───────────────────────────────────────
+// docs/agents/child-repos.md
 
 const parentSources = ["loadout.ts"];
 

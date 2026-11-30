@@ -45,7 +45,7 @@ top-down, first fit wins:
 Cross-cutting: no `||` chains or trailing pipes in checks; versions are
 the mapped pm's truth (rpm's version, not the binary's self-report:
 expected, not a bug); a repo script (`runFile`, `module`) for every script file (existence checked at compile and
-load); plain values over abstraction (contract 11): a const for a shared
+load); [plain values over abstraction](typescript.md#declarations-are-written-out): a const for a shared
 list, a function for repeated arguments, never one that generates
 declarations. Every declaration is `export const x = program(…)`, so other
 files import it. Verify loop: `program explain` (or `script explain`) → install it in a machine or

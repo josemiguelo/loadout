@@ -10,9 +10,9 @@ export interface FrameParent {
 }
 
 /**
- * CommandFrame is how manifest commands run (contract 5): in the directory
+ * CommandFrame is how manifest commands run (docs/agents/declarations.md#how-commands-run): in the directory
  * of the file that declared them (its repo-relative origin), with the
- * `LOADOUT_*` variables. In a child repo (contract 18) a parent's
+ * `LOADOUT_*` variables. In a child repo (docs/agents/child-repos.md) a parent's
  * declaration (model.originParent) runs in the parent's checkout with the
  * parent's `LOADOUT_REPO` and `LOADOUT_CONFIGS`, as it would in the parent
  * itself. A frame without a repo root (unit tests) runs in the caller's

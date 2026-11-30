@@ -352,7 +352,7 @@ declare module "loadout" {
 declare module "loadout/script" {
   import { $ } from "bun";
   export { $ };
-  /** What loadout sets for every command it runs (contract 5); a getter throws when it isn't set. */
+  /** The `LOADOUT_*` variables loadout sets for every command it runs; a getter throws when one isn't set. */
   export const env: {
     /** The repo's root (`LOADOUT_REPO`); a parent's declarations see the parent's. */
     readonly repo: string;

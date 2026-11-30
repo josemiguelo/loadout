@@ -319,7 +319,8 @@ export interface Installer {
   outdatedAll?: string;
   /**
    * upgrade upgrades EVERYTHING this mechanism manages, in one command —
-   * there is no per-package form on purpose (contract 15): partial upgrades
+   * there is no per-package form on purpose
+   * (docs/agents/runs.md#converging-and-upgrading): partial upgrades
    * are unsupported on Arch, discouraged on Fedora, and a package manager
    * resolves its own transaction anyway. Converge never runs this;
    * `loadout installer upgrade` is the explicit verb.
@@ -408,7 +409,8 @@ export interface Provides {
 
 /**
  * MachineConfig is a machine as the engines see it: its profiles merged in
- * (contract 2), one program mapping and one script list, and its whole data.
+ * (docs/agents/declarations.md#mapping-and-membership), one program mapping and one script list,
+ * and its whole data.
  */
 export interface MachineConfig {
   /** extends is the profiles this machine was built on, in order; kept for `explain`. */
@@ -505,7 +507,7 @@ export interface RepoLayout {
    * seen is refused.
    */
   sources: string[];
-  /** parent is the repo this one builds on, for a child repo (contract 18); undefined for any other. */
+  /** parent is the repo this one builds on, for a child repo (docs/agents/child-repos.md); undefined for any other. */
   parent?: ParentLayout;
 }
 
@@ -869,7 +871,7 @@ export interface OutdatedSource {
    * upgrade is how to update ONE of this source's items: `{item}` is the
    * row name, and the command runs once per row you pick. Per-item on
    * purpose — a pin in a file and a plugin clone are independent, unlike a
-   * package manager's transaction (contract 15). Without this, the source's
+   * package manager's transaction (docs/agents/runs.md#converging-and-upgrading). Without this, the source's
    * rows are read-only. `file:` allowed.
    */
   upgrade?: string;

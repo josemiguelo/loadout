@@ -1,4 +1,4 @@
-# Child repos (contract 18): a repo whose machines use a parent repo's
+# Child repos (docs/agents/child-repos.md): a repo whose machines use a parent repo's
 # programs, scripts and profiles by name. The parent is basic_repo plus a
 # script that says where it ran; the child declares one machine that
 # installs the parent's git, runs a script of each repo, and installs a

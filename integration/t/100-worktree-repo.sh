@@ -36,7 +36,8 @@ ok "sync commits and pushes from a worktree path, same as a plain clone"
 
 # --- --repo pointed at the BARE root itself (no working tree) ------------
 # No worktree there means no loadout.lock.json either; the loader refuses it
-# with the same clean one-liner as any folder missing one (contract 9).
+# with the same clean one-liner as any folder missing one
+# (docs/agents/architecture.md#errors-are-one-line).
 OUT=$("$BIN" --repo bare.git machine status 2>&1) && fail "status against the bare root should fail" || true
 echo "$OUT" | grep -qx "error: no loadout.lock.json in bare.git — run: loadout repo compile" ||
     fail "bare-root error should be the same clean one-liner as any directory with no lock: $OUT"

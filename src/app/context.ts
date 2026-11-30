@@ -133,7 +133,7 @@ export class AppContext {
     return this.current().stateStore.get(() => newStateStore(this.repoRoot, this.layout().state, false));
   }
 
-  /** parentRoot is a child repo's parent checkout (contract 18), or "". */
+  /** parentRoot is a child repo's parent checkout, or "" (docs/agents/child-repos.md). */
   parentRoot(): string {
     return this.current().parentRoot.get(() => loader.parentRoot(this.repoRoot, this.layout(), home()));
   }
@@ -185,7 +185,8 @@ export class AppContext {
 
   /**
    * loadManifest is the repo's manifest as this machine sees it (its script
-   * variants picked): the lock, checked (contract 10).
+   * variants picked): the lock, checked
+   * (docs/agents/architecture.md#one-way-to-load-manifests).
    */
   loadManifest(): Manifest {
     // The builds up to date first, which the load checks: every load, since
@@ -216,7 +217,8 @@ export class AppContext {
 
   /**
    * frame is how manifest commands run on system: in the declaring file's
-   * directory (a parent's in the parent), with the LOADOUT_* variables (contract 5).
+   * directory (a parent's in the parent), with the LOADOUT_* variables
+   * (docs/agents/declarations.md#how-commands-run).
    */
   async frame(system: SystemInfo): Promise<CommandFrame> {
     const root = this.canonicalRoot();

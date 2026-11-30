@@ -97,7 +97,8 @@ test("a chezmoi that can't answer is a refusal", async () => {
   await refused(ConfigException, () => configs(newRunner()).units());
 });
 
-// ─── a child repo: its parent's source and its own (contract 18) ──
+// ─── a child repo: its parent's source and its own ──
+// docs/agents/child-repos.md
 
 const parentCz = "chezmoi --source '/dots/configs' --no-pager";
 const childCz = "chezmoi --source '/work/configs' --no-pager";
@@ -181,7 +182,8 @@ test("a refresh names the tools and configs that could not answer", async () => 
   expect(down[0]!.programs).toEqual(["bat"]);
 });
 
-// ─── a root source: tool folders' root/, applied to / (contract 17) ──
+// ─── a root source: tool folders' root/, applied to / ──
+// docs/agents/configs.md
 
 // chezmoi by the path this user finds it at: sudo's PATH may not have it.
 const rootArgs =

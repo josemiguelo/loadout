@@ -72,7 +72,7 @@ interface ManagedBy {
  * so `.chezmoiignore` decides what exists; nothing is opted in. Only the
  * command applyCommand builds changes anything.
  *
- * A child repo (contract 18) has two sources, its parent's and its own, in
+ * A child repo (docs/agents/child-repos.md) has two sources, its parent's and its own, in
  * that order: a unit may span both, and a target both manage is refused
  * (one file, one repo). chezmoi runs with env (`LOADOUT_REPO`,
  * `LOADOUT_MACHINE`), so templates see the machine loadout runs as.

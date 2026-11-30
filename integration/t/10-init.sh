@@ -188,7 +188,7 @@ rm -f "repo/machines/state/$MACHINE.json"
 "$BIN" --repo repo repo compile >/dev/null 2>&1 || fail "the scaffold compiles again"
 ok "init's brew example reports what brew says is outdated"
 
-# --- init --parent: a child repo (contract 18) --------------------------------
+# --- init --parent: a child repo (docs/agents/child-repos.md) -----------------
 "$BIN" repo init dad >/dev/null || fail "a parent scaffolds"
 OUT=$("$BIN" repo init --parent "$PWD/dad" --name dad kid 2>&1) && fail "a parent without a lock must be refused"
 echo "$OUT" | grep -q "has no loadout.lock.json — compile it first" || fail "the uncompiled parent is named: $OUT"

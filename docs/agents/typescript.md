@@ -104,12 +104,12 @@
   `keepUnused`, carried in the draft and never in the lock. Compile reads
   `<state>/<machine>.json` for every machine that runs it and warns
   "delete it" once all of them report it `done`; a machine without a state
-  file hasn't done it. Done means its check passes (contract 7), so a
+  file hasn't done it. Done means its [check passes](runs.md#observation), so a
   transitional script needs a check (on itself, or on every variant).
 - **`canWait: "why"` is in the lock, unlike `keepUnused`**: machine new
   reads only the lock, so the reason is written on the program or script
   (dropped when unset). A blank reason is refused, and so is a core step
-  that waits on a later one (contract 6).
+  that [waits on a later one](runs.md#execution-order-and-phases).
 - **Scripts have an SDK too: `"loadout/script"`**
   (`src/compile/sdk/loadout.script.ts`), the binary's like the manifests'
   one, typed in the same `node_modules/@types/loadout`. It holds loadout's protocols for a
@@ -121,10 +121,49 @@
   track their remote, as rows), and the Bun Shell helpers (`$`, `isOnPath`,
   `outputOf`, `succeeds`, `read`, `sudoWrite`, `mainCheckoutPath`, `reason`…). What's
   only one repo's (its brew prefix, its tools' modules) stays in the repo.
-  A script needn't use it: contract 4's executables are any language.
+  A script needn't use it: [a script's executable](declarations.md#scripts-and-paths) is any language.
 - **The editor is TypeScript's own**: completion, hover (the SDK's doc
   comments), go to definition and type errors come from the TypeScript
   language server over the repo's tsconfig (loadout's types from
   `node_modules/@types/loadout`, bun's from `bun install`). loadout has no
   language server of its own; compile's refusals reach the editor only by
   running compile.
+
+## Declarations are written out
+
+> **Decided.** A convention: manifests are TypeScript, so the language allows
+> anything, but they use plain values, consts (shared lists: `everydayCli =
+> [bat, eza]`) and functions that build references or arguments
+> (`sshKey(name)`, which saves repeating two entries with the same argument in
+> every machine). Nothing generates programs or machines: every `program()`,
+> `script()` and `machine()` is written out, so a reader finds each by name in
+> one place. A manifest reads no files, network or clock, so its output
+> doesn't depend on who compiles it: compile passes only PATH and HOME from
+> the caller's environment, and the rest is the author's discipline, which bun
+> can't enforce.
+
+## The repo's shape
+
+> **Decided.** A config repo is `loadout.ts`, ending in `repo({ … })`, plus
+> what it imports and `include()`s: no build files, no build folder, no npm.
+> The lock records those sources and is refused once they change, so it never
+> silently lags them.
+
+Compile runs `loadout.ts` with loadout itself as bun (through the wrapper,
+which `$LOADOUT_BUN` points elsewhere). `include()` takes globs
+(`include("loadouts/**/*.loadout.ts")`: Bun.Glob, dot files included, path
+order), and `repo({ … })`, last, prints the draft. `repo({ stateFolder, dotfiles })` names the state folder and chezmoi's
+source; `stateFolder` is required, with no default.
+`dotfiles: { tools, home, root, from }` declares tool folders instead
+of an authored chezmoi dir ([configs](configs.md)): every folder the `tools`
+glob matches is a tool.
+Manifests import the SDK as `"loadout"` (the binary's, registered by
+the wrapper's preload; `node_modules/@types/loadout`, which compile writes, types it)
+and each other by relative path or a `package.json` `imports` alias; a declaration's origin is the file that called it. The lock
+records the sources (every file the entry and its includes reach
+through static imports, helpers included) and a sha256 of them (path +
+content); a binary that finds them changed refuses with "run: loadout repo
+compile". A repo without
+`loadout.ts` is refused. The suite runs with its own
+XDG_CACHE_HOME (seeded with a release, so `status` doesn't ask
+GitHub), never the developer's.

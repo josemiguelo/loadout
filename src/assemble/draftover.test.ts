@@ -5,8 +5,8 @@ import { assembleWithoutFiles, type ManifestDraft, newManifestDraft } from "./as
 import { contains, custom, data, machine, pm, profile, programs } from "./testhelpers.ts";
 import { declaredNames, draftOver } from "./draftover.ts";
 
-// A child repo's draft over its parent's declarations (contract 18), as
-// `loadout repo compile` builds it.
+// A child repo's draft over its parent's declarations, as `loadout repo
+// compile` builds it (docs/agents/child-repos.md).
 
 /** parentDraft is the parent: a program, a profile, a machine of its own and a data schema. */
 function parentDraft(): ManifestDraft {

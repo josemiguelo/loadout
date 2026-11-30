@@ -50,7 +50,7 @@ export function loadRepo(repoRoot: string, home: string): Manifest {
     throw new ManifestException("the manifests changed since " + lockFileName + " was written — run: loadout repo compile");
   }
   // A child's lock holds its parent's declarations as they were: a parent
-  // edit it hasn't seen is refused the same way (contract 18).
+  // edit it hasn't seen is refused the same way (docs/agents/child-repos.md).
   const root = parentRoot(repoRoot, manifest.layout, home);
   let parentFS: RepoFS | undefined;
   const parent = manifest.layout.parent;
