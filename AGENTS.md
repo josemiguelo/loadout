@@ -40,7 +40,7 @@ Update this knowledge in the same change that makes it true. Add an entry only w
 
 ## Working agreements
 
-The general rules (git, public repos, explicit over implicit, Linux and macOS, writing style) are in `~/Repos/gh/josemiguelo/loadout-hq/AGENTS.md`; read them first. This repo adds:
+The general rules (git, public repos, explicit over implicit, Linux and macOS, writing style) are in `~/Repos/gh/josemiguelo/loadout-hq/all_worktrees/main/AGENTS.md`; read them first. This repo adds:
 
 - **The manifest language is the SDK** (`src/compile/sdk/loadout.sdk.ts`): a new or changed setting is a typed field there, documented in its doc comment (that's the user's completion and hover, through the generated `src/compile/sdk/loadout.d.ts`: `bun run sdk-types`), desugared into the draft exactly as the lock reads it, and caught where it's declared when it's a mistake (`fail()`: one line, the file, line and column). Test it end to end in the integration suite (a TS fixture, `compile_repo`). Details in `docs/agents/typescript.md`.
 - **Close your tmux test windows**: a real-terminal check is `tmux new-window -d -n ldtest` + `send-keys` + `capture-pane`, then `tmux kill-window -t ldtest`.
