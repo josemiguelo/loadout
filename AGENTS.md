@@ -15,7 +15,7 @@ bun test src                                         # unit tests (<name>.test.t
 
 Cross-compile a release target: `bun build --compile --minify --target=bun-<linux-x64-baseline|linux-arm64|darwin-arm64|darwin-x64> src/main.ts --outfile <path>`. The bun version is package.json's `packageManager`.
 
-All suites pass before work is called done. Manual target: the user's live config repo (`$LOADOUT_REPO`, `~/.local/share/chezmoi`). `machine status`, `machine diff` and `--dry-run` against it are fine; installing or removing packages needs the user's OK. Opening the home screen writes the machine's state file there.
+All suites pass before work is called done. Manual target: the user's live config repo (`$LOADOUT_REPO`, `~/Repos/gh/josemiguelo/dotfiles/all_worktrees/master`). `machine status`, `machine diff` and `--dry-run` against it are fine; installing or removing packages needs the user's OK. Opening the home screen writes the machine's state file there.
 
 ## Decisions
 

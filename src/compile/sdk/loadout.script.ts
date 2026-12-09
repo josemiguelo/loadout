@@ -203,10 +203,13 @@ export async function waitUntil(test: () => Promise<boolean>, what = "it", every
  * feature worktree, its own path dies with the worktree once the feature
  * merges, and the hook then fails silently on every call. The cost: while a
  * feature is tried, the hook runs the main checkout's copy, not the
- * feature's. file as an absolute path when it isn't in a worktree, or when
- * the main checkout has no copy yet (a script new to the feature): its
- * check, run from the main checkout after the merge, sees the path differ
- * and installs again.
+ * feature's. The main checkout is the folder holding the repo's .git, or in
+ * a bare repo the worktree of the branch its HEAD names (the default
+ * branch). file as an absolute path when it isn't in a git repo, when there
+ * is no main checkout (a bare repo whose default branch isn't checked out),
+ * or when the main checkout has no copy yet (a script new to the feature):
+ * its check, run from the main checkout after the merge, sees the path
+ * differ and installs again.
  */
 export async function mainCheckoutPath(file: string): Promise<string> {
   const dir = realpathSync(dirname(file));
@@ -214,11 +217,38 @@ export async function mainCheckoutPath(file: string): Promise<string> {
   const top = await $`git -C ${dir} rev-parse --show-toplevel`.quiet().nothrow();
   const common = await $`git -C ${dir} rev-parse --path-format=absolute --git-common-dir`.quiet().nothrow();
   if (top.exitCode !== 0 || common.exitCode !== 0) return own;
-  const commonDir = common.stdout.toString().trim();
-  // A non-bare main checkout keeps the common git dir as its .git.
-  if (basename(commonDir) !== ".git") return own;
-  const main = dirname(commonDir) + own.slice(top.stdout.toString().trim().length);
+  const checkout = await mainCheckout(common.stdout.toString().trim());
+  if (checkout === undefined) return own;
+  const main = checkout + own.slice(realpathSync(top.stdout.toString().trim()).length);
   return (await Bun.file(main).exists()) ? main : own;
+}
+
+/**
+ * The main checkout of the repo whose common git dir is commonDir: a plain
+ * clone's is the folder holding its .git; a bare repo's is the worktree with
+ * the branch its HEAD names checked out. undefined when it has none.
+ */
+async function mainCheckout(commonDir: string): Promise<string | undefined> {
+  if (basename(commonDir) === ".git") return dirname(commonDir);
+  const bare = await $`git --git-dir=${commonDir} rev-parse --is-bare-repository`.quiet().nothrow();
+  if (bare.exitCode !== 0 || bare.stdout.toString().trim() !== "true") return undefined;
+  const head = await $`git --git-dir=${commonDir} symbolic-ref -q HEAD`.quiet().nothrow();
+  const list = await $`git --git-dir=${commonDir} worktree list --porcelain -z`.quiet().nothrow();
+  if (head.exitCode !== 0 || list.exitCode !== 0) return undefined;
+  const branch = head.stdout.toString().trim();
+  // -z: a NUL after each "key value" line, and an empty one after each worktree.
+  let path = "";
+  for (const line of list.stdout.toString().split("\0")) {
+    if (line.startsWith("worktree ")) path = line.slice("worktree ".length);
+    else if (line === "branch " + branch && path !== "") {
+      try {
+        return realpathSync(path);
+      } catch {
+        return undefined;
+      }
+    } else if (line === "") path = "";
+  }
+  return undefined;
 }
 
 /** What went wrong, as one line a user reads: a failed command's stderr. */

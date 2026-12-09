@@ -430,10 +430,13 @@ declare module "loadout/script" {
    * feature worktree, its own path dies with the worktree once the feature
    * merges, and the hook then fails silently on every call. The cost: while a
    * feature is tried, the hook runs the main checkout's copy, not the
-   * feature's. file as an absolute path when it isn't in a worktree, or when
-   * the main checkout has no copy yet (a script new to the feature): its
-   * check, run from the main checkout after the merge, sees the path differ
-   * and installs again.
+   * feature's. The main checkout is the folder holding the repo's .git, or in
+   * a bare repo the worktree of the branch its HEAD names (the default
+   * branch). file as an absolute path when it isn't in a git repo, when there
+   * is no main checkout (a bare repo whose default branch isn't checked out),
+   * or when the main checkout has no copy yet (a script new to the feature):
+   * its check, run from the main checkout after the merge, sees the path
+   * differ and installs again.
    */
   export function mainCheckoutPath(file: string): Promise<string>;
   /** What went wrong, as one line a user reads: a failed command's stderr. */

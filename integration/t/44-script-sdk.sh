@@ -255,3 +255,36 @@ OUT=$("$BIN" --repo irepo --machine m4 script check far) && fail "check asks wit
 "$BIN" --repo irepo --machine m4 script check words 2>&1 | grep -q "is not run on machine 'm4'" || fail "check wants an opted-in script"
 "$BIN" --repo irepo --machine m4 script explain far | grep -q "options.n *1" || fail "explain shows the options"
 ok "check asks scripts with the machine's options, and installs nothing"
+
+# mainCheckoutPath: a file's copy in its repo's main checkout, so a hook a
+# feature worktree installs outlives it. A plain clone's main checkout holds
+# its .git; a bare repo's has the branch its HEAD names checked out.
+self_script() {
+    mkdir -p "$1/programs/.loadout"
+    cat > "$1/programs/.loadout/self.ts" <<'TS'
+import { mainCheckoutPath } from "loadout/script";
+console.log("self=" + (await mainCheckoutPath(import.meta.path)));
+TS
+}
+worktree_repo bare main
+self_script main
+git -C main add -A && git -C main commit -qm "self" >/dev/null
+git -C bare worktree add -q "$PWD/feature" -b feature
+MAIN=$(cd main && pwd -P)
+OUT=$("$BIN" bun feature/programs/.loadout/self.ts 2>&1) || fail "self runs: $OUT"
+[ "$OUT" = "self=$MAIN/programs/.loadout/self.ts" ] || fail "a bare repo's feature worktree gives the default branch's worktree's copy: $OUT"
+OUT=$("$BIN" bun main/programs/.loadout/self.ts 2>&1)
+[ "$OUT" = "self=$MAIN/programs/.loadout/self.ts" ] || fail "the main checkout gives its own copy: $OUT"
+cp feature/programs/.loadout/self.ts feature/programs/.loadout/new.ts
+OUT=$("$BIN" bun feature/programs/.loadout/new.ts 2>&1)
+[ "$OUT" = "self=$(cd feature && pwd -P)/programs/.loadout/new.ts" ] || fail "a file the main checkout lacks gives its own path: $OUT"
+git -C main checkout -q --detach
+OUT=$("$BIN" bun feature/programs/.loadout/self.ts 2>&1)
+[ "$OUT" = "self=$(cd feature && pwd -P)/programs/.loadout/self.ts" ] || fail "no worktree on the default branch gives its own path: $OUT"
+ok "mainCheckoutPath in a bare repo: the default branch's worktree's copy, else the file's own"
+
+git clone -q bare plain
+git -C plain worktree add -q "$PWD/plainfeature" -b plainfeature
+OUT=$("$BIN" bun plainfeature/programs/.loadout/self.ts 2>&1)
+[ "$OUT" = "self=$(cd plain && pwd -P)/programs/.loadout/self.ts" ] || fail "a plain clone's worktree gives the clone's copy: $OUT"
+ok "mainCheckoutPath in a plain clone: the clone's copy"
