@@ -117,6 +117,26 @@ OUT=$(cd proj && "$BIN" --help 2>&1) || fail "loadout --help from a bun project:
 echo "$OUT" | grep -q preloaded && fail "the CLI runs no bunfig.toml preload from the current folder: $OUT"
 ok "neither loadout nor a file loadout bun runs reads bunfig.toml or .env from the current folder"
 
+# The current folder's package.json and tsconfig.json aren't the file's: a
+# malformed pair there makes bun warn, loadout bun <file> says nothing. The
+# file's own (package.json imports, tsconfig paths) still resolve, and the
+# file sees the caller's folder.
+mkdir -p broken
+printf '{ not json\n' > broken/package.json
+printf '{ "compilerOptions": { "paths": 5 }, oops\n' > broken/tsconfig.json
+printf '{ "compilerOptions": { "paths": { "@lib/*": ["./lib/*"] } } }\n' > cmd/tsconfig.json
+cat > cmd/own.ts <<'TSEOF'
+import { greet } from "#greet";
+import { greet as again } from "@lib/greet.ts";
+console.log(greet("a"), again("b"), process.cwd());
+TSEOF
+ERR=$(cd broken && "$BIN" bun ../cmd/own.ts 2>&1 >../own.out) || fail "loadout bun from a folder with a malformed package.json and tsconfig.json: $ERR"
+[ -z "$ERR" ] || fail "loadout bun <file> reads no package.json or tsconfig.json from the current folder: $ERR"
+[ "$(cat own.out)" = "hi a hi b $PWD/broken" ] || fail "the file's own imports and paths resolve, from the caller's folder: $(cat own.out)"
+cp cmd/own.ts broken/own.ts
+ERR=$(cd broken && "$BIN" bun own.ts 2>&1 >/dev/null) && fail "a file in the folder with a malformed package.json imports through it: $ERR"
+ok "loadout bun <file> reads no package.json or tsconfig.json from the current folder, only the file's own"
+
 printf '#!/bin/sh\necho stale\n' > "$WRAPPER"
 "$BIN" --repo repo --machine m1 script run hello >/dev/null 2>&1 || fail "run with a stale wrapper"
 grep -q "BUN_BE_BUN=1 exec '$BIN'" "$WRAPPER" || fail "a wrapper that differs is rewritten: $(cat "$WRAPPER")"

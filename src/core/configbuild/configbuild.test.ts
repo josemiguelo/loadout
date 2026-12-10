@@ -517,6 +517,51 @@ test("what can't be a command is refused, naming both sides; a glob matching not
   ]);
 });
 
+test("every file chezmoi wrote over a command's shim is named in one refusal", () => {
+  const root = fs.realpathSync(repo(cmdKit));
+  const plan = planBuild(root, withCommands(), undefined, SELF)!;
+  writeBuild(root, plan);
+  const goto = ".home/private_dot_local/bin/executable_tmux-goto";
+  const fix = ".home/private_dot_local/bin/executable_zsh-fix";
+  fs.writeFileSync(path.join(root, goto), "#!/bin/sh\necho old goto\n");
+  fs.writeFileSync(path.join(root, fix), "#!/bin/sh\necho old fix\n");
+  const d = drift(root, plan);
+  expect(d.commands.map((c) => c.build)).toEqual([goto, fix]);
+  expect(driftMessage(d)).toBe(
+    "chezmoi wrote 2 files where loadout keeps commands — drop them by deleting them (each command is its file in the repo: change that):\n" +
+      "  - " + goto + ": the command tmux-goto, from tools/tmux/.loadout/bin/tmux-goto.ts\n" +
+      "  - " + fix + ": the command zsh-fix, from tools/zsh/.loadout/bin/zsh-fix.ts",
+  );
+});
+
+test("every command that can't be one is named in one refusal, with every clash of the rest", () => {
+  const root = repo({
+    "tools/a/.loadout/bin/x.ts": "",
+    "tools/b/.loadout/bin/x.ts": "",
+    "tools/a/.loadout/bin/y.ts": "",
+    "tools/b/.loadout/bin/y.ts": "",
+    "tools/a/.loadout/bin/-z.ts": "",
+    "tools/a/.loadout/bin/u.ts": "",
+    "tools/a/.loadout/bin/v.ts": "",
+    "tools/c/home/dot_local/bin/executable_u": "",
+    "tools/c/home/dot_local/bin/executable_v": "",
+  });
+  let message = "";
+  try {
+    planBuild(root, withCommands(), undefined, SELF);
+  } catch (e) {
+    message = (e as Error).message;
+  }
+  expect(message).toBe(
+    "dotfiles can't be built:\n" +
+      "  - command tools/a/.loadout/bin/-z.ts is named '-z', and a command's name is letters, digits and . _ + -, starting with a letter or digit\n" +
+      "  - commands tools/a/.loadout/bin/x.ts and tools/b/.loadout/bin/x.ts share the name x\n" +
+      "  - commands tools/a/.loadout/bin/y.ts and tools/b/.loadout/bin/y.ts share the name y\n" +
+      "  - ~/.local/bin/u is dot_local/bin/executable_u in c and the command tools/a/.loadout/bin/u.ts\n" +
+      "  - ~/.local/bin/v is dot_local/bin/executable_v in c and the command tools/a/.loadout/bin/v.ts",
+  );
+});
+
 test("a child's command where its parent's lands is a clash", () => {
   const child = fs.realpathSync(repo({ "tools/a/.loadout/bin/x.ts": "", "tools/a/.loadout/bin/y.ts": "" }));
   const parent = fs.realpathSync(repo({ "tools/p/.loadout/bin/x.ts": "" }));
@@ -524,6 +569,12 @@ test("a child's command where its parent's lands is a clash", () => {
   const p = planBuild(parent, withCommands(), undefined, SELF);
   expect(commandClash(c, p, "dots")).toBe("~/.local/bin/x is the command tools/a/.loadout/bin/x.ts here and tools/p/.loadout/bin/x.ts in parent dots");
   expect(commandClash(c, undefined, "dots")).toBeUndefined();
+  const both = fs.realpathSync(repo({ "tools/p/.loadout/bin/x.ts": "", "tools/p/.loadout/bin/y.ts": "" }));
+  expect(commandClash(c, planBuild(both, withCommands(), undefined, SELF), "dots")).toBe(
+    "commands here and in parent dots land on the same files:\n" +
+      "  - ~/.local/bin/x is the command tools/a/.loadout/bin/x.ts here and tools/p/.loadout/bin/x.ts in parent dots\n" +
+      "  - ~/.local/bin/y is the command tools/a/.loadout/bin/y.ts here and tools/p/.loadout/bin/y.ts in parent dots",
+  );
 });
 
 test("a tool's folder holding commands is no stray folder", () => {

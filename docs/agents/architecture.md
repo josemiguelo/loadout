@@ -319,7 +319,12 @@ loadout wrote stay byte-identical.
   repo's [commands](configs.md#commands) run through (each shim's `exec
   '<loadout>' bun '<file>' "$@"`, or a file's own two-line `#!/bin/sh`
   header), so its cost is theirs: about 6 ms, against 50 through the CLI
-  and the wrapper. Unlike bun, no `bunfig.toml` or `.env` (above). Only
+  and the wrapper. Unlike bun, no `bunfig.toml` or `.env` (above). bun's
+  first resolution still reads the current folder's `package.json` and
+  `tsconfig.json` wherever the file is (the autoload flags), but never
+  applies them to a file outside it (its imports and `paths` resolve from
+  its own), and with `.env` autoloading off a malformed pair there prints
+  nothing (t/42 checks both). Only
   `bun` first and a regular file second (the wrapper's own test) whose real
   path ends in `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, or has no
   extension: bun runs others its own way (a `.sh` with Bun Shell, a `.tsx`

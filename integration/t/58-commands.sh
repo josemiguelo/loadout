@@ -75,6 +75,23 @@ rm "$SHIM"
 [ "$(cat "$SHIM")" = "$EXPECTED" ] || fail "and the shim comes back"
 ok "what chezmoi writes over a shim is kept and refused until deleted, then the shim comes back"
 
+printf 'console.log("fix")\n' > repo/loadouts/tmux/.loadout/bin/tmux-fix.ts
+"$BIN" --repo repo --machine m1 program explain git >/dev/null 2>&1 || fail "a new command file isn't refused"
+FIX_SHIM=repo/.home/private_dot_local/bin/executable_tmux-fix
+printf '#!/bin/sh\necho old goto\n' > "$SHIM"
+printf '#!/bin/sh\necho old fix\n' > "$FIX_SHIM"
+for run in "--machine m1 program explain git" "repo compile"; do
+    # shellcheck disable=SC2086
+    OUT=$("$BIN" --repo repo $run 2>&1) && fail "$run: chezmoi's writes over two shims must be refused"
+    echo "$OUT" | grep -q "chezmoi wrote 2 files where loadout keeps commands — drop them by deleting them" || fail "$run: one refusal for both: $OUT"
+    echo "$OUT" | grep -qxF "  - .home/private_dot_local/bin/executable_tmux-fix: the command tmux-fix, from loadouts/tmux/.loadout/bin/tmux-fix.ts" &&
+        echo "$OUT" | grep -qxF "  - .home/private_dot_local/bin/executable_tmux-goto: the command tmux-goto, from loadouts/tmux/.loadout/bin/tmux-goto.ts" ||
+        fail "$run: naming each file and its command: $OUT"
+done
+rm "$SHIM" "$FIX_SHIM" repo/loadouts/tmux/.loadout/bin/tmux-fix.ts
+"$BIN" --repo repo --machine m1 program explain git >/dev/null 2>&1 || fail "deleting them is the way out"
+ok "what chezmoi writes over several shims is refused once, naming every file"
+
 # --- a glob matching nothing ------------------------------------------------------------
 basic_repo empty
 repo_opt empty/loadout.ts "$COMMANDS"
@@ -109,6 +126,25 @@ basic_repo badkey
 repo_opt badkey/loadout.ts 'dotfiles: { tools: "loadouts/*", home: ".home", commands: { files: "bin/*.ts", into: ".local/bin", mode: 1 } }'
 refused badkey "repo's dotfiles.commands has no setting 'mode' (its settings: files, into)"
 ok "two commands of one name, a command a tool also lands, a name a shell can't carry, a match that isn't a file and a bad declaration are refused"
+
+commands_repo many
+mkdir -p many/loadouts/zsh/.loadout/bin
+: > many/loadouts/zsh/.loadout/bin/tmux-goto.ts
+: > many/loadouts/tmux/.loadout/bin/zsh-fix.ts
+: > many/loadouts/zsh/.loadout/bin/zsh-fix.ts
+: > many/loadouts/tmux/.loadout/bin/other.ts
+: > many/loadouts/tmux/.loadout/bin/shipped.ts
+echo old > many/loadouts/tmux/home/private_dot_local/bin/executable_shipped
+OUT=$("$BIN" --repo many repo compile 2>&1) && fail "many must be refused"
+echo "$OUT" | grep -q "^error: dotfiles can't be built:$" || fail "one refusal for all of them: $OUT"
+for line in \
+    "  - commands loadouts/tmux/.loadout/bin/tmux-goto.ts and loadouts/zsh/.loadout/bin/tmux-goto.ts share the name tmux-goto" \
+    "  - commands loadouts/tmux/.loadout/bin/zsh-fix.ts and loadouts/zsh/.loadout/bin/zsh-fix.ts share the name zsh-fix" \
+    "  - ~/.local/bin/other is private_dot_local/bin/executable_other in tmux and the command loadouts/tmux/.loadout/bin/other.ts" \
+    "  - ~/.local/bin/shipped is private_dot_local/bin/executable_shipped in tmux and the command loadouts/tmux/.loadout/bin/shipped.ts"; do
+    echo "$OUT" | grep -qxF -- "$line" || fail "naming each: $line: $OUT"
+done
+ok "every command that can't be one is named in one refusal, with every clash of the rest"
 
 # --- built from a feature worktree -------------------------------------------------------
 worktree_repo bare.git main
@@ -149,4 +185,12 @@ grep -q "bun '$PARENT/loadouts/tmux/.loadout/bin/tmux-goto.ts'" work/.loadout-pa
 [ ! -e dots/.home/dot_local/bin/executable_vpn-up ] || fail "nothing of the child's lands in the parent"
 mv work/tools/vpn/bin/vpn-up.ts work/tools/vpn/bin/tmux-goto.ts
 refused work "~/.local/bin/tmux-goto is the command tools/vpn/bin/tmux-goto.ts here and loadouts/tmux/.loadout/bin/tmux-goto.ts in parent dots"
-ok "a child's commands run from the child, its parent's from the parent, and one landing where the parent's does is refused"
+printf 'console.log("fix")\n' > dots/loadouts/tmux/.loadout/bin/tmux-fix.ts
+compile_repo dots
+: > work/tools/vpn/bin/tmux-fix.ts
+OUT=$("$BIN" --repo work repo compile 2>&1) && fail "two commands landing where the parent's do must be refused"
+echo "$OUT" | grep -q "^error: commands here and in parent dots land on the same files:$" || fail "one refusal for both: $OUT"
+echo "$OUT" | grep -qxF "  - ~/.local/bin/tmux-fix is the command tools/vpn/bin/tmux-fix.ts here and loadouts/tmux/.loadout/bin/tmux-fix.ts in parent dots" &&
+    echo "$OUT" | grep -qxF "  - ~/.local/bin/tmux-goto is the command tools/vpn/bin/tmux-goto.ts here and loadouts/tmux/.loadout/bin/tmux-goto.ts in parent dots" ||
+    fail "naming each: $OUT"
+ok "a child's commands run from the child, its parent's from the parent, and those landing where the parent's do are refused, all at once"

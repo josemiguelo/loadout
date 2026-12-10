@@ -219,12 +219,15 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
 - **Planned with the build** (configbuild.planBuild, so compile, every
   command's refreshBuilds, the load's check and `loadout chezmoi` agree):
   `commandFiles` walks the glob (model/glob.ts's matching, `.git` and
-  `node_modules` never entered). Refused, one line each naming both sides:
+  `node_modules` never entered). Refused, naming both sides, every one
+  in one refusal (`dotfiles can't be built:`, a line each; a file that
+  can't be a command is left out of the plan, so what the rest clash with
+  is named with it):
   two files for one name, a name outside `[A-Za-z0-9][A-Za-z0-9._+-]*`, a
   match that isn't a regular file (a symlink or folder too), a path with a
   line break, a target a tool's `home/` or `from` also lands, a file where
   `into` needs a folder, and (loader and compile, `commandClash`) a child's
-  command where its parent's lands. A glob matching nothing is a compile
+  command where its parent's lands (all of them at once too). A glob matching nothing is a compile
   warning (a misspelt glob would otherwise land nothing); a tool's non-dot
   folder holding a command is no stray folder.
 - **Source names**: `into`'s folders take the source names the build
@@ -253,7 +256,8 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   another file, or one not executable, is behind and rewritten. Anything else there is what chezmoi wrote
   (`re-add`/`merge` of an edited target): `Drift.commands`, never
   overwritten, the refresh leaves the build alone and every load and
-  compile refuses it, naming the build's file to delete; `loadout chezmoi`
+  compile refuses it, naming the build's file to delete (every such file,
+  a line each: a `chezmoi re-add` writes over them all at once); `loadout chezmoi`
   carries nothing over it. A shim with no command any more (its text names
   the command its file name lands as) is a leftover the refresh removes,
   never a stray, and carryOver never treats it as a new file. chezmoi's

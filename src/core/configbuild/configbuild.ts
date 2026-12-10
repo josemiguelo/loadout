@@ -144,12 +144,14 @@ export function planBuild(root: string, layout: RepoLayout, outs?: Outs, self: s
   if (roots.length > 0 && layout.rootConfigs === undefined) {
     problems.push("tool " + roots[0]!.name + " has root/, and dotfiles has no root to build it into");
   }
+  const folderProblems = problems.length;
   const files = build.commands === undefined ? [] : commandFiles(root, build.commands.files, problems, warnings);
   // A folder holding commands is what it's for.
   for (const o of others) {
     if (!files.some((f) => f.source.startsWith(o + "/"))) warnings.push(o + " is in a tool folder but isn't home/ or root/");
   }
-  if (problems.length > 0) throw new ManifestException(problems.join("; "));
+  // Folders that can't be built stop here. A file that can't be a command is left out and the rest are planned, so the refusal names what they clash with too.
+  if (folderProblems > 0) throw unbuildable(problems);
   // A shim runs the file from the main checkout: a feature worktree's copy dies with the worktree.
   const main = files.length > 0 ? mainCheckout(path.resolve(root)) : undefined;
   const shims = files.map(({ name, source }) => {
@@ -171,9 +173,19 @@ export function planBuild(root: string, layout: RepoLayout, outs?: Outs, self: s
     const parts = roots.map((t) => ({ label: t.name, dir: t.dir + "/root", skip: [] }));
     rootBuild = plan(root, "root", rootOut, parts, [], links, (target) => (/^(home|Users)(\/|$)/.test(target) ? "is in a home: it goes in home/" : undefined), problems);
   }
-  if (problems.length > 0) throw new ManifestException(problems.join("; "));
+  if (problems.length > 0) throw unbuildable(problems);
   const parts = [...homeParts.map((pt) => pt.dir), ...roots.map((t) => t.dir + "/root")];
   return { home, root: rootBuild, tools, warnings, parts, commands };
+}
+
+/** unbuildable is the refusal of a build with problems, each named. */
+function unbuildable(problems: readonly string[]): ManifestException {
+  return new ManifestException(listed("dotfiles can't be built", problems));
+}
+
+/** listed is one item as it is, several under header, one per line, as loadout lists them. */
+function listed(header: string, items: readonly string[]): string {
+  return items.length === 1 ? items[0]! : header + ":" + items.map((i) => "\n  - " + i).join("");
 }
 
 /** nameRule is what a command's name may be: something every shell and chezmoi carry as it is. */
@@ -577,9 +589,15 @@ export function driftMessage(d: Drift): string | undefined {
       "move it into a tool's home/ or root/, or delete it"
     );
   }
-  if (d.commands.length > 0) {
+  if (d.commands.length === 1) {
     const c = d.commands[0]!;
     return "chezmoi wrote " + c.build + ", where loadout keeps the command " + c.command + " — drop it by deleting " + c.build + " (the command is " + c.source + ": change that)";
+  }
+  if (d.commands.length > 1) {
+    return listed(
+      "chezmoi wrote " + d.commands.length + " files where loadout keeps commands — drop them by deleting them (each command is its file in the repo: change that)",
+      d.commands.map((c) => c.build + ": the command " + c.command + ", from " + c.source),
+    );
   }
   if (d.stale.length > 0) return d.stale[0] + " doesn't match the tool folders — run: loadout repo compile";
   return undefined;
@@ -733,16 +751,17 @@ function leftoverShim(root: string, b: Build, rel: string): boolean {
 }
 
 /**
- * commandClash is a command of a child repo's that lands where one of its
- * parent's does, as a refusal's text; undefined when there's none. Either
- * plan may be undefined.
+ * commandClash is the commands of a child repo's that land where its
+ * parent's do, as a refusal's text naming each; undefined when there's
+ * none. Either plan may be undefined.
  */
 export function commandClash(child: Plan | undefined, parent: Plan | undefined, parentName: string): string | undefined {
+  const clashes: string[] = [];
   for (const c of child?.commands ?? []) {
     const p = parent?.commands.find((x) => x.target === c.target);
-    if (p !== undefined) return c.target + " is the command " + c.source + " here and " + p.source + " in parent " + parentName;
+    if (p !== undefined) clashes.push(c.target + " is the command " + c.source + " here and " + p.source + " in parent " + parentName);
   }
-  return undefined;
+  return clashes.length === 0 ? undefined : listed("commands here and in parent " + parentName + " land on the same files", clashes);
 }
 
 /** linkText is a build symlink's target: relative, both ends resolved in the repo at root (a child's build of its parent's folders is outside it). */
