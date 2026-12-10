@@ -333,6 +333,27 @@ declare module "loadout" {
     root?: string;
     /** A chezmoi source tree merged into `home` as it is; apart from every tool folder. */
     from?: string;
+    /**
+     * The repo's commands: TypeScript files that land in your `PATH` as
+     * commands. Every file `files` matches is a command named after its file
+     * without the extension (`tmux-goto.ts` is `tmux-goto`), and lands in
+     * `into` (relative to `$HOME`) as a small script that runs it with
+     * `loadout bun`, from the repo's main checkout. The files need no `#!`
+     * line. The glob may reach into every tool folder, each tool keeping its
+     * commands in its own `.loadout/bin/`.
+     *
+     * ```ts
+     * commands: { files: "commands/*.ts", into: ".local/bin" }
+     * ```
+     */
+    commands?: Commands;
+  };
+  /** Where a repo's commands are and where they land. */
+  export type Commands = {
+    /** The command files, a glob relative to the repo root (`"commands/*.ts"`). */
+    files: string;
+    /** The folder they land in, relative to `$HOME` (`".local/bin"`). */
+    into: string;
   };
   /**
    * Imports every repo file the globs match (Bun.Glob; `*` and `**` match dot

@@ -240,9 +240,43 @@ TS
     ok "from a child, loadout chezmoi apply applies the child's configs, not its parent's /"
 }
 
+# A repo's commands, applied by the real chezmoi: the shim lands executable
+# in $HOME and runs its file; a plain chezmoi re-add over it is chezmoi's
+# write, kept and refused.
+commands_tests() {
+    local H="$PWD/home"
+    mkdir -p "$H"
+    rc() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" "$BIN" "$@"; }
+    cz() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" chezmoi "$@"; }
+
+    basic_repo repo
+    repo_opt repo/loadout.ts 'dotfiles: { tools: "tools/*", home: ".home", commands: { files: "tools/*/.loadout/bin/*.ts", into: ".local/bin" } }'
+    mkdir -p repo/tools/tmux/.loadout/bin
+    printf 'console.log("goto", process.argv.slice(2).join("|"))\n' > repo/tools/tmux/.loadout/bin/tmux-goto.ts
+    compile_repo repo
+    OUT=$(rc --repo repo --machine m1 config apply 2>&1) || fail "config apply with commands: $OUT"
+    [ -f "$H/.local/bin/tmux-goto" ] && [ -x "$H/.local/bin/tmux-goto" ] || fail "chezmoi lands the shim executable: $(ls -la "$H/.local/bin" 2>&1)"
+    OUT=$("$H/.local/bin/tmux-goto" a b) || fail "the applied command runs: $OUT"
+    [ "$OUT" = "goto a|b" ] || fail "it runs its file: $OUT"
+    OUT=$(rc --repo repo --machine m1 machine status 2>&1)
+    echo "$OUT" | grep -qE '\.local +applied' || fail "and reads applied: $OUT"
+    ok "the real chezmoi applies a command's shim executable into \$HOME, and it runs its file"
+
+    echo 'echo edited' >> "$H/.local/bin/tmux-goto"
+    cz --source "$PWD/repo/.home" re-add "$H/.local/bin/tmux-goto" >/dev/null 2>&1 || fail "plain chezmoi re-add"
+    OUT=$(rc --repo repo --machine m1 program explain git 2>&1) && fail "chezmoi's re-add over a shim is refused"
+    echo "$OUT" | grep -q "where loadout keeps the command tmux-goto" || fail "naming the command: $OUT"
+    grep -q 'echo edited' repo/.home/dot_local/bin/executable_tmux-goto || fail "and never overwritten"
+    rm repo/.home/dot_local/bin/executable_tmux-goto
+    rc --repo repo --machine m1 config apply --force >/dev/null 2>&1 || fail "deleting it, then applying"
+    ! grep -q 'echo edited' "$H/.local/bin/tmux-goto" || fail "puts the shim back in \$HOME"
+    ok "a plain chezmoi re-add over a shim is kept and refused; deleting it brings the shim back"
+}
+
 if command -v chezmoi >/dev/null 2>&1; then
     real_chezmoi_tests
     cd "$(new_work)" && safety_tests
+    cd "$(new_work)" && commands_tests
 else
     echo "skip 57-tool-folders-real-chezmoi: chezmoi isn't installed"
 fi

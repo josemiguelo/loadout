@@ -24,7 +24,7 @@ jobs:
       - name: Cross-build every release target
         run: |
           for target in linux-x64-baseline linux-arm64 darwin-arm64 darwin-x64; do
-            bun build --compile --minify --target="bun-$target" src/main.ts --outfile "$RUNNER_TEMP/loadout-$target"
+            bun build --compile --compile-autoload-package-json --compile-autoload-tsconfig --bytecode --format=cjs --minify --target="bun-$target" src/main.ts --outfile "$RUNNER_TEMP/loadout-$target"
           done
 
   macos:

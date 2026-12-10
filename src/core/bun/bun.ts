@@ -11,12 +11,9 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { fileError, joinPath, moduleRunner } from "../../model/index.ts";
 import { envVar } from "../platform/platform.ts";
-// The SDKs' text, which bun inlines (`bun build --compile` too). TypeScript
-// types these imports as the modules themselves, which have no default.
-// @ts-expect-error a text import's default is the file's text
-import SDKText from "../../compile/sdk/loadout.sdk.ts" with { type: "text" };
-// @ts-expect-error a text import's default is the file's text
-import ScriptSDKText from "../../compile/sdk/loadout.script.ts" with { type: "text" };
+import { sdkModules } from "./sdk.ts";
+
+export { sdkModules };
 
 /**
  * binVar names a bun binary to run instead of loadout itself (a CI
@@ -42,16 +39,6 @@ export function home(): string {
   if (h === undefined || h === "") throw new Error("bun: HOME isn't set, so there's nowhere to keep it");
   return joinPath(h, ".local", "share", "loadout", "bin");
 }
-
-/**
- * sdkModules is each SDK module's name and source text: what manifests
- * (`"loadout"`) and TypeScript scripts (`"loadout/script"`) import, embedded
- * in the binary. A repo holds only their types (compile's typesFile).
- */
-export const sdkModules: readonly (readonly [name: string, text: string])[] = [
-  ["loadout", SDKText as string],
-  ["loadout/script", ScriptSDKText as string],
-];
 
 /**
  * preloadFile is the module the wrapper preloads when bun runs a file. It

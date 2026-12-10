@@ -3,7 +3,25 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { newManifest, newRepoLayout, type RepoLayout } from "../../model/index.ts";
-import { carryOver, drift, driftMessage, globDirs, parentPlan, planBuild, refreshBuilds, snapshot, type Snapshot, targetName, targetOf, writeBuild } from "./configbuild.ts";
+import {
+  carryOver,
+  commandClash,
+  dirSourceName,
+  drift,
+  driftMessage,
+  globDirs,
+  parentPlan,
+  planBuild,
+  refreshBuilds,
+  shimCommand,
+  shimText,
+  snapshot,
+  type Snapshot,
+  sourceName,
+  targetName,
+  targetOf,
+  writeBuild,
+} from "./configbuild.ts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -53,7 +71,7 @@ test("each tool's home/ and root/ go into their builds as symlinks to the tool's
   expect(fs.readFileSync(path.join(root, ".home/.chezmoiignore"), "utf8")).toContain("# tools/zsh/home/.chezmoiignore\n.config/zsh/.zcompdump\n");
   // The root build reads the templates' data compile writes into the home build.
   expect(fs.readlinkSync(path.join(root, ".root/.chezmoidata/loadout.json"))).toBe("../../.home/.chezmoidata/loadout.json");
-  expect(drift(root, plan)).toEqual({ writes: [], strays: [], stale: [] });
+  expect(drift(root, plan)).toEqual({ writes: [], commands: [], strays: [], stale: [] });
 });
 
 test("from is merged into the home build as it stands, without the data compile writes there", () => {
@@ -236,7 +254,7 @@ test("a child builds its parent's tool folders into its own .loadout-parent/, wr
     fs.realpathSync(path.join(parent, "tools/keychron/root/etc/udev/rules.d/50-k.rules")),
   );
   expect(fs.existsSync(path.join(child, ".loadout-parent/home/.chezmoidata/loadout.json"))).toBe(true);
-  expect(drift(parent, parentPlan(m, parent, child)!)).toEqual({ writes: [], strays: [], stale: [] });
+  expect(drift(parent, parentPlan(m, parent, child)!)).toEqual({ writes: [], commands: [], strays: [], stale: [] });
 });
 
 test("a joined file no part has any more is a leftover writeBuild removes, not a stray that blocks the repo", () => {
@@ -341,4 +359,144 @@ test("carryOver: a new file goes into the tool's folder; with no tool nothing is
   const done = carryOver(root, plan, new Map([["home", new Map()], ["root", before.get("root")!]]), "git");
   expect(done.done).toContain("~/.newrc → tools/git/home/dot_newrc");
   expect(fs.readFileSync(path.join(root, "tools/git/home/dot_newrc"), "utf8")).toBe("new\n");
+});
+
+// ─── commands ───────────────────────────────────────────────────────────
+
+const SELF = "/opt/it's/loadout";
+const withCommands = (more: Partial<RepoLayout> = {}): RepoLayout =>
+  layout({ build: { tools: "tools/*", commands: { files: "tools/*/.loadout/bin/*.ts", into: ".local/bin" } }, ...more });
+const cmdKit = {
+  ...kit,
+  "tools/tmux/home/private_dot_local/bin/executable_other": "other\n",
+  "tools/tmux/.loadout/bin/tmux-goto.ts": "console.log(1)\n",
+  "tools/zsh/.loadout/bin/zsh-fix.ts": "console.log(2)\n",
+};
+
+test("each command is a shim in the home build, under the names the build already has for into's folders", () => {
+  const root = fs.realpathSync(repo(cmdKit));
+  const plan = planBuild(root, withCommands(), undefined, SELF)!;
+  expect(plan.commands.map((c) => [c.name, c.source, c.target, c.path])).toEqual([
+    ["tmux-goto", "tools/tmux/.loadout/bin/tmux-goto.ts", "~/.local/bin/tmux-goto", "private_dot_local/bin/executable_tmux-goto"],
+    ["zsh-fix", "tools/zsh/.loadout/bin/zsh-fix.ts", "~/.local/bin/zsh-fix", "private_dot_local/bin/executable_zsh-fix"],
+  ]);
+  writeBuild(root, plan);
+  const shim = path.join(root, ".home/private_dot_local/bin/executable_tmux-goto");
+  expect(fs.lstatSync(shim).isFile()).toBe(true);
+  expect(fs.statSync(shim).mode & 0o777).toBe(0o755);
+  expect(fs.readFileSync(shim, "utf8")).toBe(
+    "#!/bin/sh\n# Written by loadout for the command tmux-goto from tools/tmux/.loadout/bin/tmux-goto.ts; don't edit.\n" +
+      "exec '/opt/it'\\''s/loadout' bun '" + root + "/tools/tmux/.loadout/bin/tmux-goto.ts' \"$@\"\n",
+  );
+  expect(drift(root, plan)).toEqual({ writes: [], commands: [], strays: [], stale: [] });
+  // A plain name for a folder no tool has.
+  const fresh = fs.realpathSync(repo({ "tools/a/.loadout/bin/x.ts": "" }));
+  const p2 = planBuild(fresh, withCommands({ rootConfigs: undefined }), undefined, SELF)!;
+  expect(p2.commands[0]!.path).toBe("dot_local/bin/executable_x");
+});
+
+test("source names land as the command's name, whatever it looks like to chezmoi", () => {
+  for (const name of ["x", "dot_x", "literal_x", "x.tmpl", "x.literal", "executable_x", "a+b-c.d"]) {
+    expect(targetName(sourceName(name), false)).toBe(name);
+  }
+  for (const name of [".local", "bin", "private_x", "dot_x", "exact_x"]) expect(targetName(dirSourceName(name), true)).toBe(name);
+});
+
+test("a shim is told from anything else by its text: any loadout's, to any file, but only for its command", () => {
+  const text = shimText("x", "a/x.ts", "/bin/l'o", "/r/a/x.ts");
+  expect(shimCommand(text)).toBe("x");
+  expect(shimCommand(shimText("x", "b/x.ts", "/other/loadout", "/elsewhere/x.ts"))).toBe("x");
+  expect(shimCommand(text + "echo more\n")).toBeUndefined();
+  expect(shimCommand(text.replace("exec", "echo hi; exec"))).toBeUndefined();
+  expect(shimCommand("#!/bin/sh\necho edited\n")).toBeUndefined();
+});
+
+test("a shim behind is rewritten, one gone with its command removed; what chezmoi wrote over one stays and is refused", () => {
+  const root = fs.realpathSync(repo(cmdKit));
+  writeBuild(root, planBuild(root, withCommands(), undefined, "/old/loadout")!);
+  const plan = planBuild(root, withCommands(), undefined, SELF)!;
+  const shim = path.join(root, ".home/private_dot_local/bin/executable_tmux-goto");
+  // Another loadout's shim: behind, not chezmoi's.
+  expect(drift(root, plan).stale).toEqual([".home/private_dot_local/bin/executable_tmux-goto", ".home/private_dot_local/bin/executable_zsh-fix"]);
+  refreshBuilds(root, newManifest({ layout: withCommands() }), "");
+  expect(fs.readFileSync(shim, "utf8")).toContain("exec '" + process.execPath + "'");
+  // Not executable: behind.
+  writeBuild(root, plan);
+  fs.chmodSync(shim, 0o644);
+  expect(drift(root, plan).stale).toEqual([".home/private_dot_local/bin/executable_tmux-goto"]);
+  writeBuild(root, plan);
+  expect(fs.statSync(shim).mode & 0o111).not.toBe(0);
+  // A command gone: its shim is a leftover, not a stray.
+  fs.rmSync(path.join(root, "tools/zsh/.loadout/bin/zsh-fix.ts"));
+  const fewer = planBuild(root, withCommands(), undefined, SELF)!;
+  const d = drift(root, fewer);
+  expect(d.strays).toEqual([]);
+  expect(d.stale).toEqual([".home/private_dot_local/bin/executable_zsh-fix"]);
+  writeBuild(root, fewer);
+  expect(fs.existsSync(path.join(root, ".home/private_dot_local/bin/executable_zsh-fix"))).toBe(false);
+  // chezmoi wrote over a shim (re-add of an edited target): kept, and refused.
+  fs.writeFileSync(shim, "#!/bin/sh\necho edited\n");
+  const off = drift(root, fewer);
+  expect(off.commands).toEqual([{ build: ".home/private_dot_local/bin/executable_tmux-goto", command: "tmux-goto", source: "tools/tmux/.loadout/bin/tmux-goto.ts" }]);
+  expect(driftMessage(off)).toBe(
+    "chezmoi wrote .home/private_dot_local/bin/executable_tmux-goto, where loadout keeps the command tmux-goto — " +
+      "drop it by deleting .home/private_dot_local/bin/executable_tmux-goto (the command is tools/tmux/.loadout/bin/tmux-goto.ts: change that)",
+  );
+  refreshBuilds(root, newManifest({ layout: withCommands() }), "");
+  expect(fs.readFileSync(shim, "utf8")).toBe("#!/bin/sh\necho edited\n");
+  // A file chezmoi added beside the shims is a stray, as anywhere.
+  fs.rmSync(shim);
+  fs.writeFileSync(path.join(root, ".home/private_dot_local/bin/executable_new"), "#!/bin/sh\n");
+  expect(drift(root, fewer).strays).toEqual([".home/private_dot_local/bin/executable_new"]);
+});
+
+test("carryOver leaves shims alone: a leftover one is no new file", () => {
+  const root = fs.realpathSync(repo(cmdKit));
+  writeBuild(root, planBuild(root, withCommands(), undefined, SELF)!);
+  fs.rmSync(path.join(root, "tools/zsh/.loadout/bin/zsh-fix.ts"));
+  const plan = planBuild(root, withCommands(), undefined, SELF)!;
+  const before = new Map([["home", snapshot(root, plan.home)]]) as Map<"home" | "root", Snapshot>;
+  expect(carryOver(root, plan, before, undefined)).toEqual({ done: [], homeless: [] });
+});
+
+test("what can't be a command is refused, naming both sides; a glob matching nothing is a warning", () => {
+  const refused = (files: Record<string, string>, more: Partial<RepoLayout> = {}) => {
+    const root = repo(files);
+    return () => planBuild(root, withCommands(more), undefined, SELF);
+  };
+  expect(refused({ "tools/a/.loadout/bin/x.ts": "", "tools/b/.loadout/bin/x.ts": "" })).toThrow(
+    "commands tools/a/.loadout/bin/x.ts and tools/b/.loadout/bin/x.ts share the name x",
+  );
+  expect(refused({ "tools/a/.loadout/bin/x.ts": "", "tools/b/home/dot_local/bin/executable_x": "" })).toThrow(
+    "~/.local/bin/x is dot_local/bin/executable_x in b and the command tools/a/.loadout/bin/x.ts",
+  );
+  expect(refused({ "tools/a/.loadout/bin/x.ts": "", "tools/b/home/dot_local": "" })).toThrow(
+    "~/.local is dot_local in b, and the commands go into ~/.local/bin",
+  );
+  expect(refused({ "tools/a/.loadout/bin/-x.ts": "" })).toThrow("command tools/a/.loadout/bin/-x.ts is named '-x', and a command's name is letters, digits");
+  expect(refused({ "tools/a/.loadout/bin/a b.ts": "" })).toThrow("is named 'a b'");
+  expect(refused({ "tools/a/.loadout/bin/x.ts/y": "" })).toThrow("command tools/a/.loadout/bin/x.ts (commands' files tools/*/.loadout/bin/*.ts) isn't a regular file");
+  const linked = repo({ "elsewhere.ts": "" });
+  fs.mkdirSync(path.join(linked, "tools/a/.loadout/bin"), { recursive: true });
+  fs.symlinkSync("../../../../elsewhere.ts", path.join(linked, "tools/a/.loadout/bin/x.ts"));
+  expect(() => planBuild(linked, withCommands(), undefined, SELF)).toThrow("isn't a regular file");
+  expect(planBuild(repo({ "tools/a/a.loadout.ts": "" }), withCommands(), undefined, SELF)!.warnings).toEqual([
+    "commands' files tools/*/.loadout/bin/*.ts match no file",
+  ]);
+});
+
+test("a child's command where its parent's lands is a clash", () => {
+  const child = fs.realpathSync(repo({ "tools/a/.loadout/bin/x.ts": "", "tools/a/.loadout/bin/y.ts": "" }));
+  const parent = fs.realpathSync(repo({ "tools/p/.loadout/bin/x.ts": "" }));
+  const c = planBuild(child, withCommands(), undefined, SELF);
+  const p = planBuild(parent, withCommands(), undefined, SELF);
+  expect(commandClash(c, p, "dots")).toBe("~/.local/bin/x is the command tools/a/.loadout/bin/x.ts here and tools/p/.loadout/bin/x.ts in parent dots");
+  expect(commandClash(c, undefined, "dots")).toBeUndefined();
+});
+
+test("a tool's folder holding commands is no stray folder", () => {
+  const root = repo({ "tools/a/bin/x.ts": "", "tools/a/misc/y": "" });
+  const plan = planBuild(root, layout({ rootConfigs: undefined, build: { tools: "tools/*", commands: { files: "tools/*/bin/*.ts", into: "bin" } } }), undefined, SELF)!;
+  expect(plan.warnings).toEqual(["tools/a/misc is in a tool folder but isn't home/ or root/"]);
+  expect(plan.commands[0]!.path).toBe("bin/executable_x");
 });

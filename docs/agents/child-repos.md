@@ -39,7 +39,10 @@ schema from the parent's checkout (tsconfig's `"parent/*"` alias, which
   with tool folders (`layout.parent.build`) has no committed build to
   read, so the child builds the parent's tool folders into its own
   `.loadout-parent/home` and `/root` (ignored, refreshed as its own
-  builds are), and its scripts' `LOADOUT_CONFIGS` points there. Units span
+  builds are), and its scripts' `LOADOUT_CONFIGS` points there. The
+  parent's [commands](configs.md#commands) go into that build too, run
+  from the parent's checkout; a child command where a parent's lands is
+  refused. Units span
   both, a target both manage is `unknown` and refused by `config apply`, and
   chezmoi runs with `LOADOUT_REPO` (the child) and `LOADOUT_MACHINE` so
   the parent's partial finds the child's machine. `diff` and the fleet

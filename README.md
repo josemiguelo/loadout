@@ -46,7 +46,9 @@ TypeScript scripts run with.
   each tool is one folder (its manifest, its scripts, `home/` for `$HOME`,
   `root/` for `/`), compile builds chezmoi's sources from them, files outside
   `$HOME` are applied as root, and `loadout chezmoi` runs chezmoi with the two
-  kept in step.
+  kept in step. `commands: { files: "loadouts/*/.loadout/bin/*.ts", into:
+  ".local/bin" }` puts TypeScript files in your PATH as commands, each
+  started by loadout in a few milliseconds.
 - **Scripts in TypeScript, on a bare machine.** loadout is a bun: every
   command it runs finds `bun` first on PATH, and that bun is loadout
   itself, so a `#!/usr/bin/env bun` script works from the first step of a
@@ -97,7 +99,7 @@ TypeScript scripts run with.
 | | `repo init` | Scaffold a new config repo (`loadout.ts`, a tsconfig and a few example files); `--configs` holds your dotfiles too; `--parent <path>` makes a child repo of a compiled one |
 | **self** | `self upgrade` | Replace the loadout binary; needs no repo, works under a version-floor refusal |
 | **tools** | `chezmoi <command> [args…]` | chezmoi over this repo's configs, from any checkout; with tool folders, a path outside `$HOME` goes to the `/` configs, and what `re-add`, `add --tool <tool>`, `merge`, `chattr` and `forget` write lands in the tool's folder |
-| | `bun [args…]` | The bun built into loadout, the one scripts run with: `loadout bun --version`, `loadout bun run x.ts`; needs no repo |
+| | `bun [args…]` | The bun built into loadout, the one scripts run with: `loadout bun --version`, `loadout bun x.ts` (a file runs in loadout's own process, in a few milliseconds); needs no repo |
 
 Every command is a noun and its verb; only `chezmoi` and `bun`, other tools' command lines passed
 through, stand alone.

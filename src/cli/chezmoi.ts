@@ -276,6 +276,12 @@ function carry(root: string, plan: Plan, before: Map<"home" | "root", Snapshot>,
   }
   const fresh = planBuild(root, appCtx().layout());
   if (fresh === undefined) return true;
+  // What chezmoi wrote over a command's shim stays: only the user drops it.
+  const over = drift(root, fresh);
+  if (over.commands.length > 0) {
+    echoErr(" " + Style.warn("!") + "  " + driftMessage({ ...over, writes: [], strays: [], stale: [] }));
+    return false;
+  }
   writeBuild(root, fresh);
   const left = driftMessage(drift(root, fresh));
   if (left !== undefined) echoErr(" " + Style.warn("!") + "  " + left);

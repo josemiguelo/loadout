@@ -47,7 +47,7 @@
   knowledge belongs (`popup -E 'LOADOUT_THEME=$(defaults read -g
   AppleInterfaceStyle >/dev/null 2>&1 && echo dark || echo light) tmux new
   -A -s floating'`). Any other value is a refusal, checked first in
-  **src/main.ts**, before anything styles output: a typo that
+  **src/loadout.ts**, before anything styles output: a typo that
   silently kept detecting would look exactly like the bug it was set to
   fix.
 - **Unsettled rows are boxed**: `cli/table.ts`'s `echoRows([]TableRow)`

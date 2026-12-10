@@ -8,7 +8,7 @@
     "bun": "1.4.3"
   },
   "scripts": {
-    "build": "bun run sdk-types && bun build --compile --minify src/main.ts --outfile build/loadout",
+    "build": "bun run sdk-types && bun build --compile --compile-autoload-package-json --compile-autoload-tsconfig --bytecode --format=cjs --minify src/main.ts --outfile build/loadout",
     "sdk-types": "bun src/compile/sdktypes.ts",
     "test": "bun test src",
     "typecheck": "tsc --noEmit -p ."

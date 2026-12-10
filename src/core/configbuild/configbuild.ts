@@ -16,6 +16,14 @@
 // .loadout-parent/, since nothing writes under the parent
 // (docs/agents/child-repos.md).
 //
+// A repo's commands (`dotfiles: { commands: { files, into } }`) are shims
+// in the home build: a small sh script per command file, a real file
+// loadout writes (never a symlink), at `into`, that runs the file with
+// `loadout bun` from the repo's main checkout. A file at a shim's path is
+// loadout's when it is a shim for that command (shimCommand): an older
+// loadout's, or one pointing elsewhere, is behind and rewritten; anything
+// else there is chezmoi's write, never overwritten.
+//
 // chezmoi commands that write their source (re-add, merge, chattr, forget,
 // add) write into a build: a symlink becomes a file, is renamed or removed,
 // or a file appears. drift() tells those apart from a build that's just
@@ -23,6 +31,7 @@
 
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { mainCheckout } from "./checkout.ts";
 import {
   chezmoiDataFiles,
   chezmoiDataPath,
@@ -39,7 +48,8 @@ import {
 export type Entry =
   | { kind: "dir" }
   | { kind: "link"; source: string; generated: boolean }
-  | { kind: "joined"; text: string };
+  | { kind: "joined"; text: string }
+  | { kind: "shim"; command: string; source: string; text: string };
 
 /** Build is one chezmoi source to write: out is its folder; paths are relative to it. */
 export interface Build {
@@ -66,6 +76,16 @@ export interface Plan {
   warnings: string[];
   /** parts is every folder a build is made from (each tool's home/ and root/, and from): carryOver never removes one. */
   parts: string[];
+  /** commands is the repo's commands, by name, each a shim in the home build. */
+  commands: Command[];
+}
+
+/** Command is one of a repo's commands: its name, its file (repo-relative), where it lands, and its shim's path in the home build. */
+export interface Command {
+  name: string;
+  source: string;
+  target: string;
+  path: string;
 }
 
 /** keepsOwn is what loadout writes into a home build itself: no tool may have it. */
@@ -86,9 +106,9 @@ export const parentBuilds = ".loadout-parent";
 /**
  * planBuild is what compile builds for layout in the repo at root, into
  * layout's folders or outs; undefined when layout has no tool folders.
- * Throws a ManifestException.
+ * self is the loadout the commands' shims run. Throws a ManifestException.
  */
-export function planBuild(root: string, layout: RepoLayout, outs?: Outs): Plan | undefined {
+export function planBuild(root: string, layout: RepoLayout, outs?: Outs, self: string = process.execPath): Plan | undefined {
   const build = layout.build;
   if (build === undefined || layout.configs === undefined) return undefined;
   const homeOut = outs?.home ?? layout.configs;
@@ -96,6 +116,7 @@ export function planBuild(root: string, layout: RepoLayout, outs?: Outs): Plan |
   const problems: string[] = [];
   const warnings: string[] = [];
   const tools: Tool[] = [];
+  const others: string[] = [];
   for (const dir of globDirs(root, build.tools)) {
     const name = path.posix.basename(dir);
     const home = isDir(root, dir + "/home");
@@ -105,7 +126,7 @@ export function planBuild(root: string, layout: RepoLayout, outs?: Outs): Plan |
     tools.push({ name, dir, home, root: rootDir });
     for (const e of fs.readdirSync(path.join(root, dir), { withFileTypes: true })) {
       if (e.isDirectory() && !e.name.startsWith(".") && e.name !== "home" && e.name !== "root") {
-        warnings.push(dir + "/" + e.name + " is in a tool folder but isn't home/ or root/");
+        others.push(dir + "/" + e.name);
       }
     }
   }
@@ -120,13 +141,27 @@ export function planBuild(root: string, layout: RepoLayout, outs?: Outs): Plan |
   if (roots.length > 0 && layout.rootConfigs === undefined) {
     problems.push("tool " + roots[0]!.name + " has root/, and dotfiles has no root to build it into");
   }
+  const files = build.commands === undefined ? [] : commandFiles(root, build.commands.files, problems, warnings);
+  // A folder holding commands is what it's for.
+  for (const o of others) {
+    if (!files.some((f) => f.source.startsWith(o + "/"))) warnings.push(o + " is in a tool folder but isn't home/ or root/");
+  }
   if (problems.length > 0) throw new ManifestException(problems.join("; "));
+  // A shim runs the file from the main checkout: a feature worktree's copy dies with the worktree.
+  const main = files.length > 0 ? mainCheckout(path.resolve(root)) : undefined;
+  const shims = files.map(({ name, source }) => {
+    const inMain = main === undefined ? undefined : path.join(main, source);
+    const file = inMain !== undefined && isFile(inMain) ? inMain : path.resolve(root, source);
+    return { name, source, text: shimText(name, source, self, file) };
+  });
 
   const compiled = [chezmoiDataPath(""), chezmoiPartialPath("")].map((p) => p.replace(/^\//, ""));
   const homeParts: Part[] = [];
   if (from !== undefined) homeParts.push({ label: from, dir: from, skip: compiled });
   for (const t of tools) if (t.home) homeParts.push({ label: t.name, dir: t.dir + "/home", skip: [] });
-  const home = plan(root, "home", homeOut, homeParts, compiled, new Map(), undefined, problems);
+  const commands: Command[] = [];
+  const into = build.commands?.into ?? "";
+  const home = plan(root, "home", homeOut, homeParts, compiled, new Map(), undefined, problems, { into, shims, out: commands });
   let rootBuild: Build | undefined;
   if (rootOut !== undefined) {
     const links = new Map(compiled.map((c) => [c, homeOut + "/" + c]));
@@ -135,7 +170,114 @@ export function planBuild(root: string, layout: RepoLayout, outs?: Outs): Plan |
   }
   if (problems.length > 0) throw new ManifestException(problems.join("; "));
   const parts = [...homeParts.map((pt) => pt.dir), ...roots.map((t) => t.dir + "/root")];
-  return { home, root: rootBuild, tools, warnings, parts };
+  return { home, root: rootBuild, tools, warnings, parts, commands };
+}
+
+/** nameRule is what a command's name may be: something every shell and chezmoi carry as it is. */
+const nameRule = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
+
+/**
+ * commandFiles is the files the commands' glob matches, each with its
+ * command's name, path-sorted. What can't be a command (not a regular file,
+ * a name nothing carries, two files for one name) is a problem; a glob that
+ * matches nothing a warning.
+ */
+function commandFiles(root: string, glob: string, problems: string[], warnings: string[]): { name: string; source: string }[] {
+  const found: { name: string; source: string }[] = [];
+  const pattern = glob.split("/");
+  const walk = (rel: string) => {
+    let names: string[];
+    try {
+      names = sortStrings(fs.readdirSync(path.join(root, rel)));
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (name === ".git" || name === "node_modules") continue;
+      const r = rel === "" ? name : rel + "/" + name;
+      const st = fs.lstatSync(path.join(root, r));
+      if (globMatches(glob, r)) {
+        if (!st.isFile()) {
+          problems.push("command " + r + " (commands' files " + glob + ") isn't a regular file");
+          continue;
+        }
+        const dot = name.lastIndexOf(".");
+        const command = dot > 0 ? name.slice(0, dot) : name;
+        if (!nameRule.test(command)) {
+          problems.push("command " + r + " is named '" + command + "', and a command's name is letters, digits and . _ + -, starting with a letter or digit");
+          continue;
+        }
+        if (/[\n\r]/.test(r)) {
+          problems.push("command " + JSON.stringify(r) + " has a line break in its path");
+          continue;
+        }
+        const other = found.find((f) => f.name === command);
+        if (other !== undefined) problems.push("commands " + other.source + " and " + r + " share the name " + command);
+        else found.push({ name: command, source: r });
+      } else if (st.isDirectory() && couldHold(pattern, r.split("/"))) walk(r);
+    }
+  };
+  walk("");
+  if (found.length === 0 && problems.length === 0) warnings.push("commands' files " + glob + " match no file");
+  return found;
+}
+
+/** couldHold says whether a path under the folder p could match pattern (its segments). */
+function couldHold(pattern: string[], p: string[]): boolean {
+  if (p.length === 0) return true;
+  if (pattern.length === 0) return false;
+  if (pattern[0] === "**") return true;
+  return globMatches(pattern[0]!, p[0]!) && couldHold(pattern.slice(1), p.slice(1));
+}
+
+/** shimHead is the line after `#!/bin/sh` that marks a shim as loadout's, for command from source. */
+function shimHead(command: string, source: string): string {
+  return "# Written by loadout for the command " + command + " from " + source + "; don't edit.";
+}
+
+/** shimText is command's shim: self runs file (absolute) with `loadout bun`, passing every argument on. */
+export function shimText(command: string, source: string, self: string, file: string): string {
+  return "#!/bin/sh\n" + shimHead(command, source) + "\nexec " + quote(self) + " bun " + quote(file) + ' "$@"\n';
+}
+
+const shimPattern = /^#!\/bin\/sh\n# Written by loadout for the command ([A-Za-z0-9._+-]+) from [^\n]+; don't edit\.\nexec '(?:[^']|'\\'')*' bun '(?:[^']|'\\'')*' "\$@"\n$/;
+
+/**
+ * shimCommand is the command text is loadout's shim for (any loadout's, to
+ * any file), or undefined when it isn't one: what chezmoi wrote, or the
+ * user did.
+ */
+export function shimCommand(text: string): string | undefined {
+  return shimPattern.exec(text)?.[1];
+}
+
+/**
+ * sourceName is the chezmoi source name of the executable file command:
+ * `executable_<command>`, with literal_ before a name chezmoi would read as
+ * a prefix and .literal after one it would read as a suffix.
+ */
+export function sourceName(command: string): string {
+  const prefix = command.startsWith("dot_") || command.startsWith("literal_") ? "literal_" : "";
+  const suffix = command.endsWith(".tmpl") || command.endsWith(".literal") ? ".literal" : "";
+  return "executable_" + prefix + command + suffix;
+}
+
+/** dirSourceName is the plain chezmoi source name of a folder that lands as name (`.local` → `dot_local`). */
+export function dirSourceName(name: string): string {
+  if (name.startsWith(".")) return "dot_" + name.slice(1);
+  return targetName(name, true) === name ? name : "literal_" + name;
+}
+
+/** quote is s as one sh word. */
+function quote(s: string): string {
+  return "'" + s.replaceAll("'", `'\\''`) + "'";
+}
+
+/** Shims is a home build's commands to plan: the folder they land in, each shim, and where the planned commands go. */
+interface Shims {
+  into: string;
+  shims: { name: string; source: string; text: string }[];
+  out: Command[];
 }
 
 interface Part {
@@ -153,6 +295,7 @@ function plan(
   links: Map<string, string>,
   refuse: ((target: string) => string | undefined) | undefined,
   problems: string[],
+  commands?: Shims,
 ): Build {
   const entries = new Map<string, Entry>();
   const owner = new Map<string, string>();
@@ -207,6 +350,37 @@ function plan(
     }
   };
   for (const p of parts) walk(p, "", "");
+  if (commands !== undefined && commands.shims.length > 0) {
+    // into's folders under the names the build already has for them (one per target, or it's refused above), else plain ones.
+    let rel = "";
+    let target = "";
+    let fits = true;
+    for (const seg of commands.into.split("/")) {
+      target = target === "" ? seg : target + "/" + seg;
+      const claim = targets.get(target);
+      if (claim === undefined) {
+        rel = rel === "" ? dirSourceName(seg) : rel + "/" + dirSourceName(seg);
+        targets.set(target, { path: rel, label: "commands" });
+        entries.set(rel, { kind: "dir" });
+      } else if (entries.get(claim.path)?.kind !== "dir") {
+        problems.push(display(side, target) + " is " + claim.path + " in " + claim.label + ", and the commands go into " + display(side, commands.into));
+        fits = false;
+        break;
+      } else rel = claim.path;
+    }
+    for (const shim of fits ? commands.shims : []) {
+      const tPath = commands.into + "/" + shim.name;
+      const claim = targets.get(tPath);
+      if (claim !== undefined) {
+        problems.push(display(side, tPath) + " is " + claim.path + " in " + claim.label + " and the command " + shim.source);
+        continue;
+      }
+      const relPath = rel + "/" + sourceName(shim.name);
+      targets.set(tPath, { path: relPath, label: "the command " + shim.source });
+      entries.set(relPath, { kind: "shim", command: shim.name, source: shim.source, text: shim.text });
+      commands.out.push({ name: shim.name, source: shim.source, target: display(side, tPath), path: relPath });
+    }
+  }
   for (const k of keep) parentsOf(k, entries);
   for (const [p, source] of links) {
     parentsOf(p, entries);
@@ -256,7 +430,7 @@ export function refreshBuilds(repoRoot: string, manifest: Manifest, parentRoot: 
     if (plan === undefined) continue;
     try {
       const d = drift(root, plan);
-      if (d.writes.length > 0 || d.strays.length > 0) continue;
+      if (d.writes.length > 0 || d.commands.length > 0 || d.strays.length > 0) continue;
       writeBuild(root, plan);
       for (const [p, text] of chezmoiDataFiles(manifest, plan.home.out)) writeChanged(path.join(root, p), text);
     } catch {
@@ -295,7 +469,10 @@ export function writeBuild(root: string, p: Plan): void {
       else if (!exists(full)) {
         fs.mkdirSync(path.dirname(full), { recursive: true });
         if (e.kind === "link") fs.symlinkSync(linkText(root, b, rel, e.source), full);
-        else fs.writeFileSync(full, e.text);
+        else if (e.kind === "shim") {
+          fs.writeFileSync(full, e.text, { mode: 0o755 });
+          fs.chmodSync(full, 0o755);
+        } else fs.writeFileSync(full, e.text);
       }
     }
   }
@@ -308,16 +485,24 @@ export interface Write {
   target: string;
 }
 
-/** Drift is how builds differ from their plan: chezmoi's writes, files from no tool, and what's merely behind. */
+/** CommandWrite is a file chezmoi wrote into a build where loadout keeps a command's shim: build and source repo-relative. */
+export interface CommandWrite {
+  build: string;
+  command: string;
+  source: string;
+}
+
+/** Drift is how builds differ from their plan: chezmoi's writes (over a tool's file, over a command's shim), files from no tool, and what's merely behind. */
 export interface Drift {
   writes: Write[];
+  commands: CommandWrite[];
   strays: string[];
   stale: string[];
 }
 
 /** drift is how p's builds differ from what writeBuild would make them. */
 export function drift(root: string, p: Plan): Drift {
-  const out: Drift = { writes: [], strays: [], stale: [] };
+  const out: Drift = { writes: [], commands: [], strays: [], stale: [] };
   for (const b of [p.home, p.root]) {
     if (b === undefined) continue;
     const have = current(root, b);
@@ -325,8 +510,11 @@ export function drift(root: string, p: Plan): Drift {
       const e = b.entries.get(rel);
       if (h.kind === "file" && e?.kind === "link" && !e.generated) {
         out.writes.push({ build: b.out + "/" + rel, source: e.source, target: targetOf(b, rel) });
-      } else if (h.kind === "file" && e === undefined && !joined.includes(rel)) {
-        // A joined file no part has any more is compile's leftover, not a stray.
+      } else if (h.kind === "file" && e?.kind === "shim" && shimCommand(readText(root, b, rel)) !== e.command) {
+        // A shim for this command is behind, never chezmoi's: anything else there is.
+        out.commands.push({ build: b.out + "/" + rel, command: e.command, source: e.source });
+      } else if (h.kind === "file" && e === undefined && !joined.includes(rel) && !leftoverShim(root, b, rel)) {
+        // A joined file no part has any more is compile's leftover, not a stray; so is a shim no command has.
         out.strays.push(b.out + "/" + rel);
       } else if (!fits(root, b, rel, h)) {
         out.stale.push(b.out + "/" + rel);
@@ -352,6 +540,10 @@ export function driftMessage(d: Drift): string | undefined {
       d.strays[0] + " is from no tool (chezmoi add writes there) — add it again with `loadout chezmoi add --tool <tool> …`, " +
       "move it into a tool's home/ or root/, or delete it"
     );
+  }
+  if (d.commands.length > 0) {
+    const c = d.commands[0]!;
+    return "chezmoi wrote " + c.build + ", where loadout keeps the command " + c.command + " — drop it by deleting " + c.build + " (the command is " + c.source + ": change that)";
   }
   if (d.stale.length > 0) return d.stale[0] + " doesn't match the tool folders — run: loadout repo compile";
   return undefined;
@@ -407,7 +599,7 @@ export function carryOver(root: string, p: Plan, before: ReadonlyMap<"home" | "r
       if (e.kind !== "file") continue;
       if (planned?.kind === "link" && !planned.generated) {
         changes.push({ kind: "write", from: b.out + "/" + rel, to: planned.source, say: targetOf(b, rel) + " → " + planned.source });
-      } else if (planned === undefined && !joined.includes(rel)) {
+      } else if (planned === undefined && !joined.includes(rel) && !leftoverShim(root, b, rel)) {
         if (owner === undefined) homeless.push(b.out + "/" + rel);
         else {
           const to = owner.dir + "/" + b.side + "/" + rel;
@@ -489,7 +681,32 @@ function fits(root: string, b: Build, rel: string, h: Have): boolean {
   if (e === undefined) return false;
   if (e.kind === "dir") return h.kind === "dir";
   if (e.kind === "link") return h.kind === "link" && h.text === linkText(root, b, rel, e.source);
-  return h.kind === "file" && fs.readFileSync(path.join(root, b.out, rel), "utf8") === e.text;
+  if (h.kind !== "file" || readText(root, b, rel) !== e.text) return false;
+  return e.kind !== "shim" || (fs.statSync(path.join(root, b.out, rel)).mode & 0o111) !== 0;
+}
+
+function readText(root: string, b: Build, rel: string): string {
+  return fs.readFileSync(path.join(root, b.out, rel), "utf8");
+}
+
+/** leftoverShim says whether the build's file at rel is a shim for a command no longer there: the refresh removes it. */
+function leftoverShim(root: string, b: Build, rel: string): boolean {
+  if (b.side !== "home") return false;
+  const command = shimCommand(readText(root, b, rel));
+  return command !== undefined && targetName(path.posix.basename(rel), false) === command;
+}
+
+/**
+ * commandClash is a command of a child repo's that lands where one of its
+ * parent's does, as a refusal's text; undefined when there's none. Either
+ * plan may be undefined.
+ */
+export function commandClash(child: Plan | undefined, parent: Plan | undefined, parentName: string): string | undefined {
+  for (const c of child?.commands ?? []) {
+    const p = parent?.commands.find((x) => x.target === c.target);
+    if (p !== undefined) return c.target + " is the command " + c.source + " here and " + p.source + " in parent " + parentName;
+  }
+  return undefined;
 }
 
 /** linkText is a build symlink's target: relative, both ends resolved in the repo at root (a child's build of its parent's folders is outside it). */
@@ -573,6 +790,14 @@ export function globDirs(root: string, pattern: string): string[] {
 
 function inside(child: string, parent: string): boolean {
   return child === parent || child.startsWith(parent + "/");
+}
+
+function isFile(full: string): boolean {
+  try {
+    return fs.statSync(full).isFile();
+  } catch {
+    return false;
+  }
 }
 
 function isDir(root: string, rel: string): boolean {

@@ -113,6 +113,12 @@ function buildToJSON(b: ConfigBuild): JSONObject {
   const w = new ObjWriter();
   w.str("tools", b.tools);
   w.ptr("from", b.from);
+  if (b.commands !== undefined) {
+    const c = new ObjWriter();
+    c.str("files", b.commands.files);
+    c.str("into", b.commands.into);
+    w.any("commands", c.obj);
+  }
   return w.obj;
 }
 
@@ -457,6 +463,12 @@ function readBuild(v: JSONValue, path: string, errs: Errs): ConfigBuild {
   const b: ConfigBuild = { tools: br.reqStr("tools") };
   const from = br.ptr("from");
   if (from !== undefined) b.from = from;
+  const commands = br.get("commands");
+  if (commands !== undefined) {
+    const cr = new ObjReader(commands, br.at("commands"), "loadout.core.model.CommandFiles", errs);
+    b.commands = { files: cr.reqStr("files"), into: cr.reqStr("into") };
+    cr.done();
+  }
   br.done();
   return b;
 }

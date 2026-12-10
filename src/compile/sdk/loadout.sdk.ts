@@ -901,9 +901,59 @@ export type ToolDotfiles = {
   root?: string;
   /** A chezmoi source tree merged into `home` as it is; apart from every tool folder. */
   from?: string;
+  /**
+   * The repo's commands: TypeScript files that land in your `PATH` as
+   * commands. Every file `files` matches is a command named after its file
+   * without the extension (`tmux-goto.ts` is `tmux-goto`), and lands in
+   * `into` (relative to `$HOME`) as a small script that runs it with
+   * `loadout bun`, from the repo's main checkout. The files need no `#!`
+   * line. The glob may reach into every tool folder, each tool keeping its
+   * commands in its own `.loadout/bin/`.
+   *
+   * ```ts
+   * commands: { files: "commands/*.ts", into: ".local/bin" }
+   * ```
+   */
+  commands?: Commands;
 };
 
-const toolDotfilesSettings = ["tools", "home", "root", "from"];
+/** Where a repo's commands are and where they land. */
+export type Commands = {
+  /** The command files, a glob relative to the repo root (`"commands/*.ts"`). */
+  files: string;
+  /** The folder they land in, relative to `$HOME` (`".local/bin"`). */
+  into: string;
+};
+
+const toolDotfilesSettings = ["tools", "home", "root", "from", "commands"];
+const commandsSettings = ["files", "into"];
+
+/** The layout's commands, from `commands` as written. */
+function commandsLayout(commands: unknown) {
+  if (commands === undefined) return undefined;
+  if (typeof commands !== "object" || commands === null || Array.isArray(commands)) fail("repo's dotfiles.commands is { files, into }");
+  const unknown = Object.keys(commands).filter((k) => !commandsSettings.includes(k));
+  if (unknown.length) fail(`repo's dotfiles.commands has no setting '${unknown[0]}' (its settings: ${commandsSettings.join(", ")})`);
+  const { files, into } = commands as Record<string, unknown>;
+  if (typeof files !== "string" || files === "") fail("repo's dotfiles.commands needs files: the glob of the command files (\"loadouts/*/.loadout/bin/*.ts\")");
+  if (typeof into !== "string" || into === "") fail("repo's dotfiles.commands needs into: the folder they land in, relative to $HOME (\".local/bin\")");
+  const filesWrong = relativeProblem(files);
+  if (filesWrong) fail(`repo's dotfiles.commands.files '${files}' ${filesWrong}: it's a glob relative to the repo root`);
+  const intoWrong = relativeProblem(into);
+  if (intoWrong) fail(`repo's dotfiles.commands.into '${into}' ${intoWrong}: it's a folder relative to $HOME`);
+  if (/[*?]/.test(into)) fail(`repo's dotfiles.commands.into '${into}' is a folder, not a glob`);
+  return { files, into };
+}
+
+/** Why p can't be a path relative to a folder (absolute, `..`, `.` or an empty segment), or undefined. */
+function relativeProblem(p: string): string | undefined {
+  if (p.startsWith("/")) return "is absolute";
+  const segments = p.split("/");
+  if (segments.includes("..")) return "has a .. segment";
+  if (segments.includes(".")) return "has a . segment";
+  if (segments.includes("")) return "has an empty path segment";
+  return undefined;
+}
 
 /** The layout's dotfiles fields, from `dotfiles` as written. */
 function dotfilesLayout(dotfiles: RepoSpec<unknown>["dotfiles"]) {
@@ -913,11 +963,12 @@ function dotfilesLayout(dotfiles: RepoSpec<unknown>["dotfiles"]) {
   if (unknown.length) fail(`repo's dotfiles has no setting '${unknown[0]}' (its settings: ${toolDotfilesSettings.join(", ")})`);
   for (const k of toolDotfilesSettings) {
     const v = (dotfiles as Record<string, unknown>)[k];
-    if (v !== undefined && typeof v !== "string") fail(`repo's dotfiles.${k} is a path, not ${typeof v}`);
+    if (k !== "commands" && v !== undefined && typeof v !== "string") fail(`repo's dotfiles.${k} is a path, not ${typeof v}`);
   }
   if (!dotfiles.tools) fail("repo's dotfiles needs tools: the glob of the tool folders (\"loadouts/*\")");
   if (!dotfiles.home) fail("repo's dotfiles needs home: the folder compile builds the $HOME source into (\".chezmoi-home\")");
-  return { configs: dotfiles.home, "root-configs": dotfiles.root, build: clean({ tools: dotfiles.tools, from: dotfiles.from }) };
+  const commands = commandsLayout(dotfiles.commands);
+  return { configs: dotfiles.home, "root-configs": dotfiles.root, build: clean({ tools: dotfiles.tools, from: dotfiles.from, commands }) };
 }
 
 const included = new Set<string>();

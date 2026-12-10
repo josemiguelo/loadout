@@ -9,7 +9,7 @@
 
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { checkFiles, invalid } from "../../assemble/index.ts";
-import { drift, driftMessage, parentPlan, planBuild } from "../configbuild/configbuild.ts";
+import { commandClash, drift, driftMessage, parentPlan, planBuild } from "../configbuild/configbuild.ts";
 import {
   chezmoiDataFiles,
   decodeLock,
@@ -83,14 +83,18 @@ export function loadRepo(repoRoot: string, home: string): Manifest {
   // Compared as refreshBuilds made them: from the canonical root (a repo
   // reached through a symlink builds the same links).
   const canonical = realpathSync(repoRoot);
+  const own = planBuild(canonical, manifest.layout);
+  const parentBuilt = parentPlan(manifest, root, canonical);
   for (const [where, build] of [
-    [canonical, planBuild(canonical, manifest.layout)],
-    [root, parentPlan(manifest, root, canonical)],
+    [canonical, own],
+    [root, parentBuilt],
   ] as const) {
     if (build === undefined) continue;
     const message = driftMessage(drift(where, build));
     if (message !== undefined) throw new ManifestException(message);
   }
+  const clash = commandClash(own, parentBuilt, manifest.layout.parent?.name ?? "");
+  if (clash !== undefined) throw new ManifestException(clash);
   const missing = checkFiles(manifest, dirFS(repoRoot), parentFS);
   if (missing.length > 0) throw invalid(missing);
   return manifest;

@@ -12,7 +12,7 @@ bash's "command not found"), and `TERM` is unset (Linux) or unusable
 Reproduce the Linux job locally in an `ubuntu:24.04` container as a non-root user.
 The integration suite compiles TypeScript repos with the binary under test as bun (`run-tests.sh` unsets `LOADOUT_BUN`): no network needed.
 `release.yml` on `v*` tags: one ubuntu runner cross-compiles each target
-with `bun build --compile --minify --target=bun-<target>` (linux-x64 is
+with `bun build --compile --compile-autoload-package-json --compile-autoload-tsconfig --bytecode --format=cjs --minify --target=bun-<target>` (linux-x64 is
 bun's `linux-x64-baseline`, for CPUs without AVX2) and tars the binary
 alone, named `loadout` → `loadout-<tag>-{linux-x64,linux-arm64,macos-arm64,macos-x64}.tar.gz`
 attached to the GitHub Release; no checksums file. It runs the linux-x64

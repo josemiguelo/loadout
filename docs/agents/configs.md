@@ -80,7 +80,7 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   No `system/` beside it: one folder holds the whole loadout, and
   `include("loadouts/**/*.loadout.ts")` finds a manifest in any dot
   folder. Plain `init` keeps `programs/` and `maintenance/`.
-- **Tool folders** (`repo({ dotfiles: { tools, home, root, from } })`,
+- **Tool folders** (`repo({ dotfiles: { tools, home, root, from, commands } })`,
   core/configbuild): every folder `tools` matches is a tool, named
   after its folder; its `home/` is chezmoi source rooted at `$HOME`,
   its `root/` chezmoi source rooted at `/`, both optional, so a tool's
@@ -116,7 +116,8 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   compile refuses it too. A joined `.chezmoiignore`/`.chezmoiremove` no
   part has any more is a leftover the refresh removes, never a stray.
   A build left behind (a checkout loadout can't write) is refused with
-  "run: loadout repo compile". The loader compares builds from the canonical
+  "run: loadout repo compile". The home build also holds the repo's
+  [commands](#commands), loadout's own shims. The loader compares builds from the canonical
   repo root, as the refresh makes them, so a checkout reached through a
   symlink loads.
 - **Root configs**: a root build is one more `ConfigEngine` source
@@ -199,3 +200,56 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   what to run instead (push would commit and push from a build). Every
   scaffold has a `tsconfig.json`, the SDKs' types (`node_modules/@types/loadout`), a `.gitignore` for node_modules, and a
   `package.json` whose `@types/bun` only the editor needs.
+
+## Commands
+
+> **Decided.** A config repo's commands are declared once, by a glob in
+> `repo({ dotfiles: { commands: { files, into } } })`: every file it matches
+> is a command named after its file without the extension. Each becomes a
+> loadout-owned sh shim in the home build at `into`, which runs the file
+> with `loadout bun <file>` (the in-process fast path) from the repo's main
+> checkout, so the files need no `#!` line and a removed worktree breaks no
+> command. The lock records only the declaration; the shims, which name
+> this machine's paths, live only in the uncommitted builds.
+
+- **Planned with the build** (configbuild.planBuild, so compile, every
+  command's refreshBuilds, the load's check and `loadout chezmoi` agree):
+  `commandFiles` walks the glob (model/glob.ts's matching, `.git` and
+  `node_modules` never entered). Refused, one line each naming both sides:
+  two files for one name, a name outside `[A-Za-z0-9][A-Za-z0-9._+-]*`, a
+  match that isn't a regular file (a symlink or folder too), a path with a
+  line break, a target a tool's `home/` or `from` also lands, a file where
+  `into` needs a folder, and (loader and compile, `commandClash`) a child's
+  command where its parent's lands. A glob matching nothing is a compile
+  warning (a misspelt glob would otherwise land nothing); a tool's non-dot
+  folder holding a command is no stray folder.
+- **Source names**: `into`'s folders take the source names the build
+  already has for them (`private_dot_local/bin/` from a tool), so a shim
+  never makes two names for one target; a folder no part has gets the plain
+  name (`dot_local`, `literal_` before a name chezmoi would read as a
+  prefix). The shim is `executable_<name>`, with `literal_`/`.literal`
+  where chezmoi would read the name as a prefix or suffix (`sourceName`).
+- **The shim**: `#!/bin/sh`, `# Written by loadout for the command <name>
+  from <repo-relative file>; don't edit.`, `exec '<process.execPath>' bun
+  '<file>' "$@"` (one sh word each), mode 0755. `<file>` is the command's
+  file in the main checkout (checkout.ts's `mainCheckout`: the script SDK's
+  `mainCheckoutPath` read from git's own files, since builds are planned
+  synchronously): a clone's own folder, a bare repo's default branch's
+  worktree. As `mainCheckoutPath` does, the build's own copy when there's no
+  main checkout or it hasn't the file yet (a command new to a feature). A
+  child's commands point at the child's checkout, its parent's (built into
+  `.loadout-parent/home` like the parent's tool files) at the parent's.
+  `process.execPath`, as the bun wrapper: an upgrade in place keeps it, and
+  a loadout elsewhere rewrites every shim at its next command.
+- **Shims vs chezmoi's writes**: a file at a shim's path is loadout's when
+  its text is a shim for that command (`shimCommand`: exactly the three
+  lines, any loadout, any file): another loadout's, or one not executable,
+  is behind and rewritten. Anything else there is what chezmoi wrote
+  (`re-add`/`merge` of an edited target): `Drift.commands`, never
+  overwritten, the refresh leaves the build alone and every load and
+  compile refuses it, naming the build's file to delete; `loadout chezmoi`
+  carries nothing over it. A shim with no command any more (its text names
+  the command its file name lands as) is a leftover the refresh removes,
+  never a stray, and carryOver never treats it as a new file. chezmoi's
+  `re-add` writes an unedited target's text back, so an old shim re-added
+  is still loadout's.

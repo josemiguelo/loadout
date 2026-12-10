@@ -154,9 +154,10 @@ which `$LOADOUT_BUN` points elsewhere). `include()` takes globs
 (`include("loadouts/**/*.loadout.ts")`: Bun.Glob, dot files included, path
 order), and `repo({ … })`, last, prints the draft. `repo({ stateFolder, dotfiles })` names the state folder and chezmoi's
 source; `stateFolder` is required, with no default.
-`dotfiles: { tools, home, root, from }` declares tool folders instead
+`dotfiles: { tools, home, root, from, commands }` declares tool folders instead
 of an authored chezmoi dir ([configs](configs.md)): every folder the `tools`
-glob matches is a tool.
+glob matches is a tool, and every file `commands.files` matches a
+[command](configs.md#commands).
 Manifests import the SDK as `"loadout"` (the binary's, registered by
 the wrapper's preload; `node_modules/@types/loadout`, which compile writes, types it)
 and each other by relative path or a `package.json` `imports` alias; a declaration's origin is the file that called it. The lock

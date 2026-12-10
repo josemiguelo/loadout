@@ -28,7 +28,7 @@ the run panel's pseudo-terminal (src/tui/term), its own session with
 the PTY as controlling terminal, so Ctrl-C typed into the panel is the
 line discipline's SIGINT to the child's process group, never to the screen.
 The child is started with `LOADOUT_HANDOFF=1`: it traps SIGINT
-(src/main.ts), stops, and exits 130, which the screen reads as
+(src/loadout.ts), stops, and exits 130, which the screen reads as
 "interrupted". `70-home-screen` checks Ctrl-C on both platforms.
 
 ## How it works

@@ -123,6 +123,15 @@ function assembleWith(draft: ManifestDraft, files: Files | undefined): Manifest 
   if (layout.build !== undefined) {
     const problem = globProblem(layout.build.tools);
     if (problem !== "") errors.push("layout tools '" + layout.build.tools + "' " + problem);
+    const commands = layout.build.commands;
+    if (commands !== undefined) {
+      const files = globProblem(commands.files);
+      if (files !== "") errors.push("layout commands' files '" + commands.files + "' " + files);
+      const segs = commands.into.split("/");
+      if (commands.into.startsWith("/") || segs.some((seg) => seg === "" || seg === "." || seg === ".." || globHasWildcard(seg))) {
+        errors.push("layout commands' into '" + commands.into + "' isn't a folder relative to $HOME");
+      }
+    }
     const named = [layout.configs, layout.rootConfigs, layout.build.from].filter((d): d is string => d !== undefined);
     for (const [i, d] of named.entries()) {
       if (named.indexOf(d) !== i) errors.push("layout '" + d + "' is named twice: home, root and from are three folders");

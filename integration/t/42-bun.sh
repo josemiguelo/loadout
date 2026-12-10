@@ -66,6 +66,34 @@ OUT=$("$BIN" bun repo/inline.ts) || fail "loadout bun inline.ts: $OUT"
 echo "$OUT" | grep -q "it started loadout version" || fail "the loadout a file run by loadout bun started was loadout: $OUT"
 ok "an inline command finds loadout's bun first on PATH"
 
+# loadout bun <file> runs the file in loadout's own process, as bun would:
+# the SDKs, package.json imports and tsconfig, argv and import.meta.main as
+# bun sets them (a link named by its real path), the exit code, and nothing
+# it starts gets BUN_BE_BUN, not even a Bun.spawn without env.
+mkdir -p cmd/lib cmd/bin
+printf '{ "imports": { "#greet": "./lib/greet.ts" } }\n' > cmd/package.json
+printf 'export const greet = (who: string): string => "hi " + who;\n' > cmd/lib/greet.ts
+cat > cmd/bin/hello.ts <<'TSEOF'
+#!/bin/sh
+// 2>/dev/null; exec "$LOADOUT_BIN" bun "$0" "$@"
+import { greet } from "#greet";
+import { isOnPath } from "loadout/script";
+const child = Bun.spawnSync(["sh", "-c", "echo ${BUN_BE_BUN-unset}"]).stdout.toString().trim();
+console.log(greet("there"), typeof isOnPath, import.meta.main, process.argv.slice(1).join("|"), "child=" + child);
+process.exitCode = 7;
+TSEOF
+chmod +x cmd/bin/hello.ts
+ln -s "$PWD/cmd/bin/hello.ts" linked-hello
+CODE=0; OUT=$(LOADOUT_BIN="$BIN" ./linked-hello "a b" c) || CODE=$?
+[ $CODE -eq 7 ] || fail "the file's exit code passes through: $CODE"
+[ "$OUT" = "hi there function true $PWD/cmd/bin/hello.ts|a b|c child=unset" ] || fail "the file ran in-process as bun runs it: $OUT"
+ok "loadout bun <file> runs the file as bun would, through a link, starting nothing as bun"
+
+printf 'throw new Error("boom")\n' > cmd/throws.ts
+OUT=$("$BIN" bun cmd/throws.ts 2>&1) && fail "a file that throws exits 0"
+echo "$OUT" | grep -q "error: boom" || fail "bun reports the file's throw: $OUT"
+ok "loadout bun <file> reports a throw from the file and exits 1"
+
 printf '#!/bin/sh\necho stale\n' > "$WRAPPER"
 "$BIN" --repo repo --machine m1 script run hello >/dev/null 2>&1 || fail "run with a stale wrapper"
 grep -q "BUN_BE_BUN=1 exec '$BIN'" "$WRAPPER" || fail "a wrapper that differs is rewritten: $(cat "$WRAPPER")"

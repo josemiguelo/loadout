@@ -155,7 +155,7 @@ let screenFactory: ScreenFactory | undefined;
 
 /**
  * registerScreen is how a TUI registers itself (src/tui/index.ts, which
- * src/main.ts imports). Until one does,
+ * src/loadout.ts imports). Until one does,
  * bare `loadout` on a TTY prints help.
  */
 export function registerScreen(factory: ScreenFactory): void {

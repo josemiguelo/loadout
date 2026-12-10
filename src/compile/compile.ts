@@ -6,7 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { assemble, declaredNames, draftOver, invalid, type ManifestDraft } from "../assemble/index.ts";
 import * as bun from "../core/bun/bun.ts";
-import { drift, driftMessage, planBuild, writeBuild } from "../core/configbuild/configbuild.ts";
+import { commandClash, drift, driftMessage, parentPlan, planBuild, writeBuild } from "../core/configbuild/configbuild.ts";
 import {
   chezmoiDataFiles,
   cleanPath,
@@ -119,6 +119,7 @@ export async function compile(root: string): Promise<string[]> {
   const d = await run(bunDir, root, false);
   let draft: ManifestDraft = { manifest: d.manifest, profiles: d.profiles, requires: d.requires };
   let parentFS: RepoFS | undefined;
+  let parentAt = "";
   let inherited: string[] = [];
   if (d.parent !== undefined) {
     const parent = await loadParent(bunDir, d.parent, root);
@@ -145,6 +146,7 @@ export async function compile(root: string): Promise<string[]> {
       },
     };
     parentFS = parent.fs;
+    parentAt = parent.root;
     inherited = declaredNames(parent.draft);
   }
   const repoFS = dirFS(root);
@@ -155,8 +157,11 @@ export async function compile(root: string): Promise<string[]> {
   const build = planBuild(root, manifest.layout);
   if (build !== undefined) {
     const off = drift(root, build);
-    if (off.writes.length > 0 || off.strays.length > 0) throw new ManifestException(driftMessage(off)!);
+    if (off.writes.length > 0 || off.commands.length > 0 || off.strays.length > 0) throw new ManifestException(driftMessage(off)!);
   }
+  // A child's command where its parent's lands: two chezmoi sources for one file.
+  const clash = commandClash(build, parentAt === "" ? undefined : parentPlan(manifest, parentAt, root), manifest.layout.parent?.name ?? "");
+  if (clash !== undefined) throw new ManifestException(clash);
   const lock: Lock = { format: 0, toolVersion: VERSION, sources: hash, manifest };
   writeIfChanged(root, path.join(root, lockFileName), encodeLock(lock));
   const configs = manifest.layout.configs;
@@ -430,6 +435,7 @@ function endOfString(text: string, start: number): number {
 
 /** ParentRepo is a child's parent, run: its checkout, its draft (every origin the parent's) and its sources' hash. */
 interface ParentRepo {
+  root: string;
   fs: RepoFS;
   hash: string;
   draft: Draft;
@@ -478,7 +484,7 @@ async function loadParent(bunDir: string, ref: ParentRef, childRoot: string): Pr
   } catch (e) {
     throw new ManifestException("parent " + ref.name + ": " + (e as Error).message);
   }
-  return { fs: parentFS, hash, draft: d };
+  return { root, fs: parentFS, hash, draft: d };
 }
 
 function isFile(p: string): boolean {

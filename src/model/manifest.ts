@@ -522,6 +522,21 @@ export interface ConfigBuild {
   tools: string;
   /** from is the authored chezmoi tree merged into configs, undefined for none. */
   from?: string;
+  /** commands is the repo's commands, built into configs as shims; undefined for none. */
+  commands?: CommandFiles;
+}
+
+/**
+ * CommandFiles is `repo({ dotfiles: { commands: { files, into } } })`: every
+ * file the files glob matches is a command named after it (its extension
+ * dropped), which lands in into (relative to $HOME) as a shim running it
+ * with `loadout bun` (docs/agents/configs.md).
+ */
+export interface CommandFiles {
+  /** files is the glob of the command files, relative to the repo root. */
+  files: string;
+  /** into is the folder the commands land in, relative to $HOME. */
+  into: string;
 }
 
 /** newRepoLayout is a RepoLayout with every field not given empty. */

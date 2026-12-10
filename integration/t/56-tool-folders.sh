@@ -149,7 +149,7 @@ mistake() { # mistake <what> <option> <expected error>
     OUT=$(cd bad && "$BIN" repo compile 2>&1) && fail "$1 must be refused"
     echo "$OUT" | grep -qF -- "$3" || fail "$1 is named: $OUT"
 }
-mistake "an unknown dotfiles setting" 'dotfiles: { tools: "tools/*", home: ".home", rot: ".root" }' "repo's dotfiles has no setting 'rot' (its settings: tools, home, root, from)"
+mistake "an unknown dotfiles setting" 'dotfiles: { tools: "tools/*", home: ".home", rot: ".root" }' "repo's dotfiles has no setting 'rot' (its settings: tools, home, root, from, commands)"
 mistake "dotfiles without home" 'dotfiles: { tools: "tools/*", root: ".root" }' "repo's dotfiles needs home"
 mistake "a tool's root/ with no root build" 'dotfiles: { tools: "tools/*", home: ".home" }' "tool kb has root/, and dotfiles has no root to build it into"
 mistake "from overlapping a tool" 'dotfiles: { tools: "tools/*", home: ".home", root: ".root", from: "tools/zsh" }' "overlaps from tools/zsh"

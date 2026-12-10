@@ -11,7 +11,10 @@ compile, and cli and tui never import each other (they meet in app).
 
 ```
 src/
-  main.ts      dispatch to cli's execute; LOADOUT_THEME checked first,
+  main.ts      the entry: `loadout bun <file>` runs the file in-process
+               (core/bun/run.ts) before anything else loads; every other
+               command imports loadout.ts
+  loadout.ts   dispatch to cli's execute; LOADOUT_THEME checked first,
                LOADOUT_HANDOFF's SIGINT trap; every error -> "error: ..." +
                exit 1 (errors are one line, below), Ctrl-C (InterruptedByUser) -> 130;
                imports tui, which registers the home screen
@@ -70,7 +73,8 @@ src/
                    folders: parentPlan, .loadout-parent/), drift (chezmoi's
                    writes, strays, stale) and driftMessage, snapshot and
                    carryOver (what `loadout chezmoi` carries from a build to
-                   the tool folders)
+                   the tool folders), the commands' shims (configs.md#commands);
+                   checkout.ts: mainCheckout, from git's own files
     loader/        loadRepo: reads the lock: missing/newer/stale/floor
                    refusals, file: paths re-checked; readLayout reads it
                    alone; toolTooOld
@@ -150,7 +154,7 @@ src/
 ## Errors are one line
 
 > **Decided.** `error: ...`, never a stack trace or a panic. Every refusal
-> extends `model.Refusal`, and `src/main.ts` prints any error that reaches it
+> extends `model.Refusal`, and `src/loadout.ts` prints any error that reaches it
 > that way (an OS error too), so a new failure type needs no new case. A test
 > asserts that every refusal type extends it (`loader.test.ts`).
 
@@ -169,6 +173,13 @@ src/
   bumping it is a user-visible change. One runtime dependency,
   `@xterm/headless`; ask before adding another. No `Bun.spawn` outside
   core/exec and tui/term.
+- **Every build is CommonJS with bytecode** (`--format=cjs --bytecode`,
+  package.json's build, ci.yml, release.yml): JSC starts from precompiled
+  bytecode instead of parsing the bundle, which takes a command's start
+  from about 38 ms to 12, and `loadout bun <file>`'s to 6. So no top-level
+  `await` anywhere under `src/` (CommonJS has none: the build fails), and
+  no `import.meta` in loadout's own code (a file `loadout bun` runs is
+  ESM as usual).
 - **Linux binaries link glibc** (bun's runtime does): no musl targets.
   macOS binaries come out of the cross-compile ad-hoc signed.
 - **Outputs are byte-identical across versions**: the lock, state files,
@@ -289,13 +300,31 @@ loadout wrote stay byte-identical.
   determinism, not in-process.
 - **One bun**: every repo runs the bun this loadout was built with
   (`Bun.version`).
-- **`loadout bun [args…]`** (cli/bun.ts) runs the wrapper (with
+- **`loadout bun <file> [args…]` runs the file in this process**
+  (core/bun/run.ts, from main.ts before the CLI loads): the SDKs registered
+  as the preload registers them, `process.argv` and `Bun.main` set as bun
+  sets them (the file's `import.meta.main` is true), package.json imports
+  and tsconfig read from disk (every build passes
+  `--compile-autoload-package-json --compile-autoload-tsconfig`; a
+  standalone executable reads neither by default). It's what a config
+  repo's [commands](configs.md#commands) run through (each shim's `exec
+  '<loadout>' bun '<file>' "$@"`, or a file's own two-line `#!/bin/sh`
+  header), so its cost is theirs: about 6 ms, against 50 through the CLI
+  and the wrapper. Only `bun` first and a regular file second (the wrapper's own
+  test); anything else (`bun -e`, `bun test`, `bun --watch x.ts`, a root
+  option before `bun`) is the CLI's.
+- **`loadout bun [args…]`** otherwise (cli/bun.ts) runs the wrapper (with
   `$LOADOUT_BUN` cleared: always loadout's own bun) with stdio inherited, exits with its code, and needs no
   repo.
 - **`BUN_BE_BUN` must not reach what a script starts**: bun leaves it set,
   so loadout itself, or any bun-compiled executable a script runs, would
-  act as bun. The preload (`delete process.env.BUN_BE_BUN`) drops it when
-  bun runs a file (`bun x.ts`, a shebang, `bun run x.ts`). Not through
+  act as bun. The preload (`delete process.env.BUN_BE_BUN`) drops it from
+  `process.env` when bun runs a file (`bun x.ts`, a shebang, `bun run
+  x.ts`), which covers Bun Shell, `node:child_process` and a `Bun.spawn`
+  given `env: process.env`. A `Bun.spawn` without `env` still passes it
+  on: bun gives it the environment the process started with, whatever was
+  deleted since (`unsetenv` through ffi doesn't reach it either). Only a
+  file `loadout bun <file>` runs in-process never has it. Not through
   `BUN_OPTIONS`: a `--preload` there makes every subcommand parse as `bun
   run` (`bun install` becomes "Script not found"). Other subcommands (`bun
   test`, `bun install`'s lifecycle scripts) still pass it on.
