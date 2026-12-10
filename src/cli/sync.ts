@@ -140,13 +140,16 @@ async function runSync(a: AppContext, noPush: boolean, message: string | undefin
 
   const layout = a.layout();
   const statePath = layout.state + "/" + system.machine + ".json";
-  // A recompile's lock (and the templates' data beside the configs) goes
-  // with the state.
+  // A recompile's lock goes with the state, and so does the templates' data
+  // beside a committed configs folder; tool folders' builds hold theirs, and
+  // builds are never committed (git ignores them).
   const paths: string[] = [];
   let defaultMessage = system.machine + ": update state";
   if (recompiled) {
     paths.push(lockFileName);
-    if (manifest.layout.configs !== undefined) paths.push(...chezmoiDataFiles(manifest, manifest.layout.configs).keys());
+    if (manifest.layout.configs !== undefined && manifest.layout.build === undefined) {
+      paths.push(...chezmoiDataFiles(manifest, manifest.layout.configs).keys());
+    }
     defaultMessage = system.machine + ": compile against parent " + parentName(a) + ", update state";
   }
   paths.push(statePath);

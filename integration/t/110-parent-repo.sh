@@ -319,3 +319,44 @@ mkdir -p where && export WHERE_OUT=$PWD/where
 "$BIN" --repo tfwork --machine work script run parent-configs >/dev/null 2>&1
 [ "$(cat where/configs.txt 2>/dev/null)" = "$CHILDP/.loadout-parent/home" ] || fail "a parent's script sees its configs where the child built them: $(cat where/configs.txt 2>&1)"
 ok "a child builds its parent's tool folders into its own .loadout-parent/, and writes nothing in the parent"
+
+# A child with tool folders of its own: its sync, recompiling on a parent's
+# change, commits the lock and the state, never its builds (git ignores
+# them, and git add refused them). Its own parent, with home/ only: the stub
+# chezmoi here doesn't take the / pass.
+basic_repo hdots
+repo_opt hdots/loadout.ts 'dotfiles: { tools: "tools/*", home: ".home" }'
+mkdir -p hdots/tools/zsh/home && echo 'export ZDOTDIR' > hdots/tools/zsh/home/dot_zshenv
+printf '.home\n' > hdots/.gitignore
+compile_repo hdots
+HDP=$(cd hdots && pwd -P)
+ts_root hwork "parent: { name: \"hdots\", path: \"$HDP\" }, dotfiles: { tools: \"tools/*\", home: \".home\" }" </dev/null
+ts_file hwork/machines/work.loadout.ts <<'TS'
+machine("work", {});
+TS
+mkdir -p hwork/tools/vpn/home && echo 'vpn' > hwork/tools/vpn/home/dot_vpnrc
+printf '.home\n.loadout-parent\n' > hwork/.gitignore
+"$BIN" --repo hwork repo compile >/dev/null 2>&1 || fail "a child with tool folders compiles: $("$BIN" --repo hwork repo compile 2>&1)"
+for repo in hdots hwork; do
+    git -C "$repo" init -q
+    gitid "$repo"
+    git -C "$repo" add -A
+    git -C "$repo" commit -qm "initial" >/dev/null
+    git init -q --bare "$repo.git"
+    git -C "$repo" remote add origin "$PWD/$repo.git"
+    git -C "$repo" push -q -u origin HEAD 2>/dev/null
+done
+git clone -q hdots.git hdots-elsewhere
+gitid hdots-elsewhere
+cat >> hdots-elsewhere/root.loadout.ts <<'TS'
+
+script("h-later", { runCommand: "true", checkCommand: "true" });
+TS
+"$BIN" --repo hdots-elsewhere repo compile >/dev/null 2>&1 || fail "the parent's change compiles"
+git -C hdots-elsewhere add -A && git -C hdots-elsewhere commit -qm "a later script" && git -C hdots-elsewhere push -q 2>/dev/null
+OUT=$(cz_loadout --repo hwork --machine work machine sync 2>&1) || fail "a child with tool folders syncs after its parent changed: $OUT"
+echo "$OUT" | grep -q "parent hdots changed: compiling" || fail "it recompiles: $OUT"
+COMMITTED=$(git -C hwork.git log -1 --name-only --format=)
+echo "$COMMITTED" | grep -qx "loadout.lock.json" || fail "the lock is committed and pushed: $COMMITTED"
+echo "$COMMITTED" | grep -q '^\.home/' && fail "a build is never committed: $COMMITTED"
+ok "a child with tool folders commits the lock its sync compiled, never its builds"
