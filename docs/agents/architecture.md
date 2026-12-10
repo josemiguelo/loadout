@@ -180,6 +180,14 @@ src/
   `await` anywhere under `src/` (CommonJS has none: the build fails), and
   no `import.meta` in loadout's own code (a file `loadout bun` runs is
   ESM as usual).
+- **No build reads the current folder's `bunfig.toml` or `.env`**
+  (`--no-compile-autoload-bunfig --no-compile-autoload-dotenv`, every build
+  line): a standalone executable loads both by default, and loadout runs
+  from any folder, a config repo's commands most of all. In a bun project
+  its `bunfig.toml` `preload` would run first (and fail the command when it
+  fails) and its `.env` would enter the command and everything it starts.
+  Nothing in loadout reads either. Started as bun (`BUN_BE_BUN`, the
+  wrapper) loadout is bun's CLI and reads both, as bun does.
 - **Linux binaries link glibc** (bun's runtime does): no musl targets.
   macOS binaries come out of the cross-compile ad-hoc signed.
 - **Outputs are byte-identical across versions**: the lock, state files,
@@ -303,16 +311,21 @@ loadout wrote stay byte-identical.
 - **`loadout bun <file> [args…]` runs the file in this process**
   (core/bun/run.ts, from main.ts before the CLI loads): the SDKs registered
   as the preload registers them, `process.argv` and `Bun.main` set as bun
-  sets them (the file's `import.meta.main` is true), package.json imports
+  sets them (`argv[0]` loadout's path, as bun's is bun's; the file's
+  `import.meta.main` is true), package.json imports
   and tsconfig read from disk (every build passes
   `--compile-autoload-package-json --compile-autoload-tsconfig`; a
   standalone executable reads neither by default). It's what a config
   repo's [commands](configs.md#commands) run through (each shim's `exec
   '<loadout>' bun '<file>' "$@"`, or a file's own two-line `#!/bin/sh`
   header), so its cost is theirs: about 6 ms, against 50 through the CLI
-  and the wrapper. Only `bun` first and a regular file second (the wrapper's own
-  test); anything else (`bun -e`, `bun test`, `bun --watch x.ts`, a root
-  option before `bun`) is the CLI's.
+  and the wrapper. Unlike bun, no `bunfig.toml` or `.env` (above). Only
+  `bun` first and a regular file second (the wrapper's own test) whose real
+  path ends in `.ts`, `.mts`, `.cts`, `.js`, `.mjs` or `.cjs`, or has no
+  extension: bun runs others its own way (a `.sh` with Bun Shell, a `.tsx`
+  with the JSX runtime), which an import doesn't, so they and anything
+  else (`bun -e`, `bun test`, `bun --watch x.ts`, a root option before
+  `bun`) are the CLI's.
 - **`loadout bun [args…]`** otherwise (cli/bun.ts) runs the wrapper (with
   `$LOADOUT_BUN` cleared: always loadout's own bun) with stdio inherited, exits with its code, and needs no
   repo.

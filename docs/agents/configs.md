@@ -210,7 +210,11 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
 > with `loadout bun <file>` (the in-process fast path) from the repo's main
 > checkout, so the files need no `#!` line and a removed worktree breaks no
 > command. The lock records only the declaration; the shims, which name
-> this machine's paths, live only in the uncommitted builds.
+> this machine's paths, live only in the uncommitted builds. A shim keeps
+> the loadout it names while that is an executable file; only a new shim,
+> or one whose loadout is gone or not executable, names the loadout
+> building it: a dev build run against a checkout must not point its shims
+> at a binary that dies with its worktree.
 
 - **Planned with the build** (configbuild.planBuild, so compile, every
   command's refreshBuilds, the load's check and `loadout chezmoi` agree):
@@ -230,7 +234,7 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   prefix). The shim is `executable_<name>`, with `literal_`/`.literal`
   where chezmoi would read the name as a prefix or suffix (`sourceName`).
 - **The shim**: `#!/bin/sh`, `# Written by loadout for the command <name>
-  from <repo-relative file>; don't edit.`, `exec '<process.execPath>' bun
+  from <repo-relative file>; don't edit.`, `exec '<loadout>' bun
   '<file>' "$@"` (one sh word each), mode 0755. `<file>` is the command's
   file in the main checkout (checkout.ts's `mainCheckout`: the script SDK's
   `mainCheckoutPath` read from git's own files, since builds are planned
@@ -239,12 +243,14 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   main checkout or it hasn't the file yet (a command new to a feature). A
   child's commands point at the child's checkout, its parent's (built into
   `.loadout-parent/home` like the parent's tool files) at the parent's.
-  `process.execPath`, as the bun wrapper: an upgrade in place keeps it, and
-  a loadout elsewhere rewrites every shim at its next command.
+  `<loadout>` is the one the shim already there names while that's an
+  executable file (`shimLoadout`), else `process.execPath`: an upgrade in
+  place keeps it, a loadout moved or deleted is replaced at the next
+  command, and another loadout run against the checkout leaves it.
 - **Shims vs chezmoi's writes**: a file at a shim's path is loadout's when
   its text is a shim for that command (`shimCommand`: exactly the three
-  lines, any loadout, any file): another loadout's, or one not executable,
-  is behind and rewritten. Anything else there is what chezmoi wrote
+  lines, any loadout, any file): one naming a loadout that's gone, or
+  another file, or one not executable, is behind and rewritten. Anything else there is what chezmoi wrote
   (`re-add`/`merge` of an edited target): `Drift.commands`, never
   overwritten, the refresh leaves the build alone and every load and
   compile refuses it, naming the build's file to delete; `loadout chezmoi`

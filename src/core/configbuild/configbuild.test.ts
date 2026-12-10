@@ -14,6 +14,7 @@ import {
   planBuild,
   refreshBuilds,
   shimCommand,
+  shimLoadout,
   shimText,
   snapshot,
   type Snapshot,
@@ -448,6 +449,37 @@ test("a shim behind is rewritten, one gone with its command removed; what chezmo
   fs.rmSync(shim);
   fs.writeFileSync(path.join(root, ".home/private_dot_local/bin/executable_new"), "#!/bin/sh\n");
   expect(drift(root, fewer).strays).toEqual([".home/private_dot_local/bin/executable_new"]);
+});
+
+test("a shim keeps the loadout it names while that's an executable file; a new one, or one whose loadout is gone, gets this one", () => {
+  const root = fs.realpathSync(repo({ ...cmdKit, "other/it's/loadout": "#!/bin/sh\n", "other/plain": "" }));
+  const other = path.join(root, "other/it's/loadout");
+  fs.chmodSync(other, 0o755);
+  expect(shimLoadout(shimText("x", "a/x.ts", other, "/r/a/x.ts"), "x")).toBe(other);
+  expect(shimLoadout(shimText("x", "a/x.ts", other, "/r/a/x.ts"), "y")).toBeUndefined();
+  const goto = path.join(root, ".home/private_dot_local/bin/executable_tmux-goto");
+  const fix = path.join(root, ".home/private_dot_local/bin/executable_zsh-fix");
+  // New shims: this loadout.
+  writeBuild(root, planBuild(root, withCommands(), undefined, other)!);
+  expect(fs.readFileSync(goto, "utf8")).toContain("exec '" + other.replaceAll("'", `'\\''`) + "' bun");
+  // Another loadout that exists: kept, and nothing is behind.
+  let plan = planBuild(root, withCommands(), undefined, SELF)!;
+  expect(drift(root, plan)).toEqual({ writes: [], commands: [], strays: [], stale: [] });
+  writeBuild(root, plan);
+  expect(shimLoadout(fs.readFileSync(goto, "utf8"), "tmux-goto")).toBe(other);
+  // Its loadout not executable, or gone: rewritten to this one.
+  fs.chmodSync(other, 0o644);
+  plan = planBuild(root, withCommands(), undefined, SELF)!;
+  expect(drift(root, plan).stale).toEqual([".home/private_dot_local/bin/executable_tmux-goto", ".home/private_dot_local/bin/executable_zsh-fix"]);
+  writeBuild(root, plan);
+  expect(shimLoadout(fs.readFileSync(fix, "utf8"), "zsh-fix")).toBe(SELF);
+  fs.writeFileSync(goto, shimText("tmux-goto", "tools/tmux/.loadout/bin/tmux-goto.ts", path.join(root, "missing"), "/r/x.ts"));
+  writeBuild(root, planBuild(root, withCommands(), undefined, SELF)!);
+  expect(shimLoadout(fs.readFileSync(goto, "utf8"), "tmux-goto")).toBe(SELF);
+  // A folder is no loadout.
+  fs.writeFileSync(goto, shimText("tmux-goto", "tools/tmux/.loadout/bin/tmux-goto.ts", path.join(root, "other"), "/r/x.ts"));
+  writeBuild(root, planBuild(root, withCommands(), undefined, SELF)!);
+  expect(shimLoadout(fs.readFileSync(goto, "utf8"), "tmux-goto")).toBe(SELF);
 });
 
 test("carryOver leaves shims alone: a leftover one is no new file", () => {

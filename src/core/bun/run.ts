@@ -10,21 +10,31 @@
 // only when the arguments aren't a file to run.
 
 import { realpathSync, statSync } from "node:fs";
-import { resolve } from "node:path";
+import { extname, resolve } from "node:path";
 import { sdkModules } from "./sdk.ts";
 
 /**
+ * scriptExtensions are the extensions of a file runFile runs as bun would,
+ * besides none at all. bun runs others its own way (a `.sh` with Bun
+ * Shell, a `.tsx` with the JSX runtime), which an import here doesn't: the
+ * wrapper runs those.
+ */
+const scriptExtensions: ReadonlySet<string> = new Set([".ts", ".mts", ".cts", ".js", ".mjs", ".cjs", ""]);
+
+/**
  * fileToRun is the file `loadout bun` runs in-process: args is `bun <file>
- * [args…]` and <file> is a regular file (followed through links), the
- * wrapper's own test for a file. Anything else (a bun option or subcommand
- * first, a root option before `bun`) is undefined: the CLI and the wrapper
+ * [args…]`, <file> is a regular file (followed through links), the
+ * wrapper's own test for a file, and its real path's extension is one of
+ * scriptExtensions. Anything else (a bun option or subcommand first, a
+ * root option before `bun`, a `.sh`) is undefined: the CLI and the wrapper
  * run it.
  */
 export function fileToRun(args: readonly string[]): string | undefined {
   if (args[0] !== "bun" || args.length < 2) return undefined;
   const file = args[1]!;
   try {
-    return statSync(file).isFile() ? file : undefined;
+    // bun names, and loads, a linked file by its real path.
+    return statSync(file).isFile() && scriptExtensions.has(extname(realpathSync(file))) ? file : undefined;
   } catch {
     return undefined;
   }
@@ -32,13 +42,16 @@ export function fileToRun(args: readonly string[]): string | undefined {
 
 /**
  * runFile runs file with args as bun runs `bun <file> [args…]`: the SDKs as
- * modules (what the wrapper's preload registers), process.argv and Bun.main
- * as bun sets them (so the file's import.meta.main is true), and package.json
- * imports and tsconfig read from disk (the build's
- * --compile-autoload-package-json and --compile-autoload-tsconfig). It
- * returns once the file's top level has run; the process lives on while the
- * file's work does, and exits with its code. A throw from its top level
- * rejects, and bun reports it as it would the file's own.
+ * modules (what the wrapper's preload registers), process.argv (bun's
+ * executable, then the file) and Bun.main as bun sets them (so the file's
+ * import.meta.main is true), and package.json imports and tsconfig read
+ * from disk (the build's --compile-autoload-package-json and
+ * --compile-autoload-tsconfig). Unlike bun, it reads no bunfig.toml or .env
+ * from the current folder (the build's --no-compile-autoload-bunfig and
+ * --no-compile-autoload-dotenv). It returns once the file's top level has
+ * run; the process lives on while the file's work does, and exits with its
+ * code. A throw from its top level rejects, and bun reports it as it would
+ * the file's own.
  */
 export async function runFile(file: string, args: readonly string[]): Promise<void> {
   Bun.plugin({
@@ -49,7 +62,7 @@ export async function runFile(file: string, args: readonly string[]): Promise<vo
   });
   // bun names a linked file by its real path, in argv and Bun.main alike.
   const path = realpathSync(resolve(file));
-  process.argv.splice(1, process.argv.length - 1, path, ...args);
+  process.argv.splice(0, process.argv.length, process.execPath, path, ...args);
   (Bun as { main: string }).main = path;
   await import(path);
 }

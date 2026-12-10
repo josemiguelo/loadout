@@ -94,6 +94,29 @@ OUT=$("$BIN" bun cmd/throws.ts 2>&1) && fail "a file that throws exits 0"
 echo "$OUT" | grep -q "error: boom" || fail "bun reports the file's throw: $OUT"
 ok "loadout bun <file> reports a throw from the file and exits 1"
 
+printf 'console.log(process.argv[0] === process.execPath, process.argv[0])\n' > cmd/argv0.ts
+OUT=$("$BIN" bun cmd/argv0.ts) || fail "loadout bun argv0.ts: $OUT"
+[ "$OUT" = "true $("$BIN" bun -e 'console.log(process.argv[0])')" ] || fail "argv[0] is loadout's path, as bun's is bun's: $OUT"
+ok "loadout bun <file> sets process.argv[0] to its own path, as bun does"
+
+printf 'echo "sh: $1"\n' > cmd/x.sh
+OUT=$("$BIN" bun cmd/x.sh arg 2>&1) || fail "loadout bun x.sh: $OUT"
+[ "$OUT" = "sh: arg" ] || fail "a .sh runs as bun runs it, not imported in-process: $OUT"
+ok "loadout bun runs a file that isn't a script (a .sh) as bun does"
+
+# A bun project's bunfig.toml and .env in the current folder reach neither
+# loadout nor a file it runs.
+mkdir -p proj
+printf 'preload = ["./setup.ts"]\n' > proj/bunfig.toml
+printf 'console.log("preloaded")\n' > proj/setup.ts
+printf 'MYVAR=x\n' > proj/.env
+printf 'console.log("MYVAR=" + (process.env.MYVAR ?? "unset"))\n' > cmd/env.ts
+OUT=$(cd proj && "$BIN" bun ../cmd/env.ts 2>&1) || fail "loadout bun from a bun project: $OUT"
+[ "$OUT" = "MYVAR=unset" ] || fail "loadout bun <file> reads no bunfig.toml or .env from the current folder: $OUT"
+OUT=$(cd proj && "$BIN" --help 2>&1) || fail "loadout --help from a bun project: $OUT"
+echo "$OUT" | grep -q preloaded && fail "the CLI runs no bunfig.toml preload from the current folder: $OUT"
+ok "neither loadout nor a file loadout bun runs reads bunfig.toml or .env from the current folder"
+
 printf '#!/bin/sh\necho stale\n' > "$WRAPPER"
 "$BIN" --repo repo --machine m1 script run hello >/dev/null 2>&1 || fail "run with a stale wrapper"
 grep -q "BUN_BE_BUN=1 exec '$BIN'" "$WRAPPER" || fail "a wrapper that differs is rewritten: $(cat "$WRAPPER")"

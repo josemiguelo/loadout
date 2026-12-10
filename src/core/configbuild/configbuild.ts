@@ -20,8 +20,10 @@
 // in the home build: a small sh script per command file, a real file
 // loadout writes (never a symlink), at `into`, that runs the file with
 // `loadout bun` from the repo's main checkout. A file at a shim's path is
-// loadout's when it is a shim for that command (shimCommand): an older
-// loadout's, or one pointing elsewhere, is behind and rewritten; anything
+// loadout's when it is a shim for that command (shimCommand): it keeps the
+// loadout it names while that is an executable file (shimLoadout), so a
+// dev build run against a checkout doesn't take its shims over; one whose
+// loadout is gone, or one not executable, is behind and rewritten; anything
 // else there is chezmoi's write, never overwritten.
 //
 // chezmoi commands that write their source (re-add, merge, chattr, forget,
@@ -106,7 +108,8 @@ export const parentBuilds = ".loadout-parent";
 /**
  * planBuild is what compile builds for layout in the repo at root, into
  * layout's folders or outs; undefined when layout has no tool folders.
- * self is the loadout the commands' shims run. Throws a ManifestException.
+ * self is the loadout a new shim runs, and one whose loadout is gone.
+ * Throws a ManifestException.
  */
 export function planBuild(root: string, layout: RepoLayout, outs?: Outs, self: string = process.execPath): Plan | undefined {
   const build = layout.build;
@@ -152,7 +155,7 @@ export function planBuild(root: string, layout: RepoLayout, outs?: Outs, self: s
   const shims = files.map(({ name, source }) => {
     const inMain = main === undefined ? undefined : path.join(main, source);
     const file = inMain !== undefined && isFile(inMain) ? inMain : path.resolve(root, source);
-    return { name, source, text: shimText(name, source, self, file) };
+    return { name, source, file };
   });
 
   const compiled = [chezmoiDataPath(""), chezmoiPartialPath("")].map((p) => p.replace(/^\//, ""));
@@ -161,7 +164,7 @@ export function planBuild(root: string, layout: RepoLayout, outs?: Outs, self: s
   for (const t of tools) if (t.home) homeParts.push({ label: t.name, dir: t.dir + "/home", skip: [] });
   const commands: Command[] = [];
   const into = build.commands?.into ?? "";
-  const home = plan(root, "home", homeOut, homeParts, compiled, new Map(), undefined, problems, { into, shims, out: commands });
+  const home = plan(root, "home", homeOut, homeParts, compiled, new Map(), undefined, problems, { into, shims, self, out: commands });
   let rootBuild: Build | undefined;
   if (rootOut !== undefined) {
     const links = new Map(compiled.map((c) => [c, homeOut + "/" + c]));
@@ -235,12 +238,12 @@ function shimHead(command: string, source: string): string {
   return "# Written by loadout for the command " + command + " from " + source + "; don't edit.";
 }
 
-/** shimText is command's shim: self runs file (absolute) with `loadout bun`, passing every argument on. */
-export function shimText(command: string, source: string, self: string, file: string): string {
-  return "#!/bin/sh\n" + shimHead(command, source) + "\nexec " + quote(self) + " bun " + quote(file) + ' "$@"\n';
+/** shimText is command's shim: loadout runs file (absolute) with `loadout bun`, passing every argument on. */
+export function shimText(command: string, source: string, loadout: string, file: string): string {
+  return "#!/bin/sh\n" + shimHead(command, source) + "\nexec " + quote(loadout) + " bun " + quote(file) + ' "$@"\n';
 }
 
-const shimPattern = /^#!\/bin\/sh\n# Written by loadout for the command ([A-Za-z0-9._+-]+) from [^\n]+; don't edit\.\nexec '(?:[^']|'\\'')*' bun '(?:[^']|'\\'')*' "\$@"\n$/;
+const shimPattern = /^#!\/bin\/sh\n# Written by loadout for the command ([A-Za-z0-9._+-]+) from [^\n]+; don't edit\.\nexec '((?:[^']|'\\'')*)' bun '(?:[^']|'\\'')*' "\$@"\n$/;
 
 /**
  * shimCommand is the command text is loadout's shim for (any loadout's, to
@@ -249,6 +252,37 @@ const shimPattern = /^#!\/bin\/sh\n# Written by loadout for the command ([A-Za-z
  */
 export function shimCommand(text: string): string | undefined {
   return shimPattern.exec(text)?.[1];
+}
+
+/** shimLoadout is the loadout a shim for command runs, or undefined when text isn't one. */
+export function shimLoadout(text: string, command: string): string | undefined {
+  const m = shimPattern.exec(text);
+  return m?.[1] === command ? m[2]!.replaceAll(`'\\''`, "'") : undefined;
+}
+
+/**
+ * loadoutOf is the loadout command's shim at full runs: the one the shim
+ * there names while that is an executable file (an upgrade in place keeps
+ * it), else self (a new shim, or its loadout moved or gone).
+ */
+function loadoutOf(full: string, command: string, self: string): string {
+  let named: string | undefined;
+  try {
+    named = shimLoadout(fs.readFileSync(full, "utf8"), command);
+  } catch {
+    return self;
+  }
+  return named !== undefined && isExecutableFile(named) ? named : self;
+}
+
+function isExecutableFile(full: string): boolean {
+  try {
+    if (!fs.statSync(full).isFile()) return false;
+    fs.accessSync(full, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -273,10 +307,11 @@ function quote(s: string): string {
   return "'" + s.replaceAll("'", `'\\''`) + "'";
 }
 
-/** Shims is a home build's commands to plan: the folder they land in, each shim, and where the planned commands go. */
+/** Shims is a home build's commands to plan: the folder they land in, each command's file (absolute), the loadout a new shim runs, and where the planned commands go. */
 interface Shims {
   into: string;
-  shims: { name: string; source: string; text: string }[];
+  shims: { name: string; source: string; file: string }[];
+  self: string;
   out: Command[];
 }
 
@@ -377,7 +412,8 @@ function plan(
       }
       const relPath = rel + "/" + sourceName(shim.name);
       targets.set(tPath, { path: relPath, label: "the command " + shim.source });
-      entries.set(relPath, { kind: "shim", command: shim.name, source: shim.source, text: shim.text });
+      const text = shimText(shim.name, shim.source, loadoutOf(path.join(root, out, relPath), shim.name, commands.self), shim.file);
+      entries.set(relPath, { kind: "shim", command: shim.name, source: shim.source, text });
       commands.out.push({ name: shim.name, source: shim.source, target: display(side, tPath), path: relPath });
     }
   }

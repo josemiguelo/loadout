@@ -52,7 +52,16 @@ rm repo/loadouts/tmux/.loadout/bin/tmux-fix.ts
 sed 's/^exec .* bun /exec '"'"'\/old\/loadout'"'"' bun /' "$SHIM" > shim.tmp && cat shim.tmp > "$SHIM"
 "$BIN" --repo repo --machine m1 program explain git >/dev/null 2>&1 || fail "another loadout's shim isn't refused"
 [ "$(cat "$SHIM")" = "$EXPECTED" ] || fail "another loadout's shim is rewritten: $(cat "$SHIM")"
-ok "every command adds, removes and rewrites the shims as the command files change"
+printf '#!/bin/sh\necho "other loadout: $*"\n' > otherloadout && chmod +x otherloadout
+sed 's|^exec .* bun |exec '"'$HERE_C/otherloadout'"' bun |' "$SHIM" > shim.tmp && cat shim.tmp > "$SHIM"
+OTHER_SHIM=$(cat "$SHIM")
+"$BIN" --repo repo --machine m1 program explain git >/dev/null 2>&1 || fail "a shim of another loadout that exists isn't refused"
+[ "$(cat "$SHIM")" = "$OTHER_SHIM" ] || fail "a shim naming another loadout that exists keeps it: $(cat "$SHIM")"
+[ "$("$SHIM" a)" = "other loadout: bun $HERE_C/repo/loadouts/tmux/.loadout/bin/tmux-goto.ts a" ] || fail "and runs it: $("$SHIM" a)"
+chmod -x otherloadout
+"$BIN" --repo repo --machine m1 program explain git >/dev/null 2>&1 || fail "a shim of a loadout not executable isn't refused"
+[ "$(cat "$SHIM")" = "$EXPECTED" ] || fail "a shim naming a loadout that isn't executable is rewritten: $(cat "$SHIM")"
+ok "every command adds, removes and rewrites the shims as the command files change; a shim keeps a loadout that's still there, and names this one when its own is gone"
 
 # --- what chezmoi writes over a shim -----------------------------------------------------
 printf '#!/bin/sh\necho edited\n' > "$SHIM"
