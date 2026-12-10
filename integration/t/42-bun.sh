@@ -86,7 +86,7 @@ chmod +x cmd/bin/hello.ts
 ln -s "$PWD/cmd/bin/hello.ts" linked-hello
 CODE=0; OUT=$(LOADOUT_BIN="$BIN" ./linked-hello "a b" c) || CODE=$?
 [ $CODE -eq 7 ] || fail "the file's exit code passes through: $CODE"
-[ "$OUT" = "hi there function true $PWD/cmd/bin/hello.ts|a b|c child=unset" ] || fail "the file ran in-process as bun runs it: $OUT"
+[ "$OUT" = "hi there function true $(pwd -P)/cmd/bin/hello.ts|a b|c child=unset" ] || fail "the file ran in-process as bun runs it: $OUT"
 ok "loadout bun <file> runs the file as bun would, through a link, starting nothing as bun"
 
 printf 'throw new Error("boom")\n' > cmd/throws.ts
@@ -132,7 +132,7 @@ console.log(greet("a"), again("b"), process.cwd());
 TSEOF
 ERR=$(cd broken && "$BIN" bun ../cmd/own.ts 2>&1 >../own.out) || fail "loadout bun from a folder with a malformed package.json and tsconfig.json: $ERR"
 [ -z "$ERR" ] || fail "loadout bun <file> reads no package.json or tsconfig.json from the current folder: $ERR"
-[ "$(cat own.out)" = "hi a hi b $PWD/broken" ] || fail "the file's own imports and paths resolve, from the caller's folder: $(cat own.out)"
+[ "$(cat own.out)" = "hi a hi b $(cd broken && pwd -P)" ] || fail "the file's own imports and paths resolve, from the caller's folder: $(cat own.out)"
 cp cmd/own.ts broken/own.ts
 ERR=$(cd broken && "$BIN" bun own.ts 2>&1 >/dev/null) && fail "a file in the folder with a malformed package.json imports through it: $ERR"
 ok "loadout bun <file> reads no package.json or tsconfig.json from the current folder, only the file's own"
