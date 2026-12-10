@@ -5,15 +5,16 @@
 ## Build, run, test
 
 ```sh
-bun install --frozen-lockfile                        # deps (@xterm/headless; types, typescript)
-bun run build                                        # build/loadout, this host's executable (sdk-types first)
+bun install --frozen-lockfile                        # deps (@xterm/headless; types, typescript), then fetch-chezmoi
+bun run build                                        # build/loadout, this host's executable (sdk-types and fetch-chezmoi first)
+bun run fetch-chezmoi [target]                       # build/chezmoi/chezmoi, the chezmoi the build embeds (src/core/chezmoi/release.json)
 bun run sdk-types                                    # src/compile/sdk/loadout.d.ts from the SDK sources
 bunx tsc --noEmit -p .                               # types
 bun test src                                         # unit tests (<name>.test.ts beside the code)
 ./integration/run-tests.sh [path-to-binary] [pattern] # black-box suite; builds nothing, default build/loadout
 ```
 
-Cross-compile a release target: `bun build --compile --compile-autoload-package-json --compile-autoload-tsconfig --no-compile-autoload-dotenv --no-compile-autoload-bunfig --bytecode --format=cjs --minify --target=bun-<linux-x64-baseline|linux-arm64|darwin-arm64|darwin-x64> src/main.ts --outfile <path>`. The bun version is package.json's `packageManager`.
+Cross-compile a release target: `bun run fetch-chezmoi <target>`, then `bun build --compile --compile-autoload-package-json --compile-autoload-tsconfig --no-compile-autoload-dotenv --no-compile-autoload-bunfig --bytecode --format=cjs --minify --target=bun-<linux-x64-baseline|linux-arm64|darwin-arm64|darwin-x64> src/main.ts --outfile <path>`. The bun version is package.json's `packageManager`.
 
 All suites pass before work is called done. Manual target: the user's live config repo (`$LOADOUT_REPO`, `~/Repos/gh/josemiguelo/dotfiles/all_worktrees/master`). `machine status`, `machine diff` and `--dry-run` against it are fine; installing or removing packages needs the user's OK. Opening the home screen writes the machine's state file there.
 

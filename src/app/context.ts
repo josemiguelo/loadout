@@ -9,6 +9,7 @@ import { userInfo } from "node:os";
 import { basename, dirname, relative, resolve } from "node:path";
 import { refreshTypes } from "../compile/compile.ts";
 import * as bun from "../core/bun/bun.ts";
+import * as chezmoi from "../core/chezmoi/chezmoi.ts";
 import { parentBuilds, refreshBuilds } from "../core/configbuild/configbuild.ts";
 import type { MachineState, ScriptState, SystemInfo } from "../core/coremodel/coremodel.ts";
 import { type Detection, newDetection } from "../core/detect/detect.ts";
@@ -233,10 +234,16 @@ export class AppContext {
   /**
    * bunDir is the folder first on every manifest command's PATH: its `bun`
    * is core/bun's wrapper (loadout itself, or $LOADOUT_BUN, with the SDKs'
-   * preload), written the first time any command needs a frame.
+   * preload), and its `chezmoi` core/chezmoi's (the chezmoi loadout
+   * carries, or $LOADOUT_CHEZMOI), written the first time any command needs
+   * a frame.
    */
   bunDir(): string {
-    return this.bunFolder.get(() => bun.ensure());
+    return this.bunFolder.get(() => {
+      const folder = bun.ensure();
+      chezmoi.ensure(folder);
+      return folder;
+    });
   }
 
   /**
@@ -277,7 +284,7 @@ export class AppContext {
       // LOADOUT_USER is the same on both sides of a root config (observed as
       // the user, applied as root): templates use it, not .chezmoi.username.
       const env = { LOADOUT_REPO: root, LOADOUT_MACHINE: this.detectSystem().machine, LOADOUT_USER: userInfo().username };
-      return engine.newConfigEngine(this.runner, sources, env);
+      return engine.newConfigEngine(this.runner, sources, env, chezmoi.bin(bun.home()));
     });
   }
 
@@ -454,7 +461,6 @@ function rootSide(dir: string): engine.RootSide {
       }
       return sourceRelative.split("/")[0]!;
     },
-    bin: Bun.which("chezmoi") ?? "chezmoi",
     exists: pathThere,
   };
 }

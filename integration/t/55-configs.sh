@@ -30,7 +30,7 @@ esac
 SH
 chmod +x "$CZ/bin/chezmoi"
 export CZ
-cz_loadout() { PATH="$CZ/bin:$PATH" "$BIN" "$@"; }
+cz_loadout() { LOADOUT_CHEZMOI="$CZ/bin/chezmoi" "$BIN" "$@"; }
 
 printf '.config/zsh/.zshrc\n.config/zsh/conf.d/a.zsh\n.config/tmux/tmux.conf\n.zshenv\n' > "$CZ/managed"
 printf ' M .config/zsh/.zshrc\n' > "$CZ/status"
@@ -88,11 +88,11 @@ echo "$OUT" | grep -q "\.config/zsh/conf.d/a.zsh" || fail "explain lists its tar
 ok "explain shows a config's targets and last verdict"
 
 touch "$CZ/absent"
-OUT=$(cz_loadout --repo repo --machine m1 machine status) || fail "status exits 0 without chezmoi"
+OUT=$(cz_loadout --repo repo --machine m1 machine status) || fail "status exits 0 when chezmoi can't run"
 echo "$OUT" | grep -qE "zsh +not checked" || fail "units last seen are not checked: $OUT"
-echo "$OUT" | grep -q "configs not checked: chezmoi is not on PATH" || fail "says why, once: $OUT"
+echo "$OUT" | grep -q "configs not checked: chezmoi isn't there: $CZ/bin/chezmoi" || fail "says why, once: $OUT"
 rm "$CZ/absent"
-ok "without chezmoi the configs are not checked, and status says why"
+ok "when chezmoi can't run the configs are not checked, and status says why"
 
 # --- diff -----------------------------------------------------------------
 cz_loadout --repo repo --machine m1 machine status >/dev/null
@@ -180,7 +180,7 @@ if has_pty; then
       printf '\r'; wait_frame tui-configs 'These configs will be written'
       printf '\r'; wait_done tui-configs; wait_frame tui-configs 'configs +[0-9]+ applied' && cp tui-configs.screen tui-configs.done
       printf 'q'; sleep 1; } |
-        (PATH="$CZ/bin:$PATH" XDG_CACHE_HOME=$FAKE_CACHE; export PATH; screen_run tui-configs --repo repo --machine m1)
+        (LOADOUT_CHEZMOI="$CZ/bin/chezmoi" XDG_CACHE_HOME=$FAKE_CACHE; export LOADOUT_CHEZMOI; screen_run tui-configs --repo repo --machine m1)
     [ -f tui-configs.first ] || fail_frame tui-configs "the configs subject counts what drifted"
     [ -f tui-configs.list ] || fail_frame tui-configs "the list ticks the drifted config, naming its file"
     grep -qE 'Run .*loadout config apply zsh' tui-configs.done || fail_frame tui-configs "enter runs apply on the ticked configs"
@@ -193,7 +193,7 @@ if has_pty; then
     { wait_settled tui-edited; wait_frame tui-edited 'configs +1 drifted'
       printf '3'; sleep 0.3; printf 'l'; sleep 0.3; printf '\r'; wait_frame tui-edited 'edited on this machine' 'Edited here' && cp tui-edited.screen tui-edited.refused
       printf '\033'; sleep 0.4; printf 'q'; sleep 1; } |
-        (PATH="$CZ/bin:$PATH" XDG_CACHE_HOME=$FAKE_CACHE; export PATH; screen_run tui-edited --repo repo --machine m1)
+        (LOADOUT_CHEZMOI="$CZ/bin/chezmoi" XDG_CACHE_HOME=$FAKE_CACHE; export LOADOUT_CHEZMOI; screen_run tui-edited --repo repo --machine m1)
     # The card wraps its message: its title, then the words across lines.
     grep -q "× Error" tui-edited.refused && grep -q "edited on this machine" tui-edited.refused \
         && grep -q "zshrc" tui-edited.refused || fail_frame tui-edited "a toast names the edited file"

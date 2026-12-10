@@ -29,7 +29,7 @@ unset FORCE_COLOR CLICOLOR_FORCE LOADOUT_REPO
 XDG_CACHE_HOME=$WORK/cache
 mkdir -p "$XDG_CACHE_HOME/loadout"
 echo 0.0.1 > "$XDG_CACHE_HOME/loadout/latest-release"
-# Its own data too: loadout's bun wrapper lands here, never in the developer's.
+# Its own data too: loadout's bun and chezmoi land here, never in the developer's.
 XDG_DATA_HOME=$WORK/data
 # And its own home: whatever a test runs (a self upgrade's install.sh, an
 # init, a chezmoi apply) can't write into the developer's, and git there has
@@ -48,6 +48,9 @@ export BIN INSTALL_SH WORK XDG_CACHE_HOME XDG_DATA_HOME HOME XDG_CONFIG_HOME XDG
 # user's machine: a developer's LOADOUT_BUN would hide that. A test that
 # wants the override sets it per command (42-bun).
 unset LOADOUT_BUN
+# Likewise chezmoi is the one the binary carries; the stub tests set
+# LOADOUT_CHEZMOI per command.
+unset LOADOUT_CHEZMOI
 
 . "$HERE/lib.sh"
 

@@ -14,8 +14,10 @@ How loadout observes and applies dotfiles through chezmoi.
 `repo({ dotfiles: "<folder>" })` names chezmoi's source directory
 inside the repo; unset,
 there is no configs concept and chezmoi is never called. Every chezmoi
-call is `chezmoi --source <repo>/<configs> --no-pager …`
-(`ConfigEngine`), never from chezmoi's own configured source.
+call is `<chezmoi> --source <repo>/<configs> --no-pager …`
+(`ConfigEngine`), never from chezmoi's own configured source; `<chezmoi>`
+is the one loadout carries ([architecture](architecture.md#loadout-carries-chezmoi)),
+by its absolute path.
 - **Units**: `.config/<name>/…` is unit `<name>`, any other target its
   first path segment (`.zshenv`, `.local`), from one `chezmoi managed
   --include files,symlinks` per refresh. Not opted in: `.chezmoiignore`
@@ -26,7 +28,7 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   change (the same answer as `chezmoi verify`, in one call); a unit with
   any such file is `drifted`, with them in `ConfigState.files`. Its
   first column marks a file edited since chezmoi last wrote it.
-- **chezmoi can't answer** (absent: exit 127; a template error): the
+- **chezmoi can't answer** (`$LOADOUT_CHEZMOI` gone: exit 127; a template error): the
   units last seen are `unknown` with chezmoi's line as the reason, and
   `status` says it once (`StatusEngine.lastConfigsDown`); never a
   refusal for status.
@@ -146,8 +148,8 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   this apply's), each with `--recursive=false` (chezmoi would descend
   into folders already there); a folder this user can't look at counts
   as there (`pathThere`), so it's left alone, never applied as root.
-  chezmoi runs by the path the user finds it at, since sudo's
-  `secure_path` may not have it. Both sides get `LOADOUT_USER`, so a
+  chezmoi runs by its absolute path, since sudo's `secure_path` may not
+  have its folder. Both sides get `LOADOUT_USER`, so a
   `root/` template names the user the same applied (as root) and
   observed (as the user), which `.chezmoi.username` doesn't. The two
   passes run in a subshell that leaves
@@ -158,7 +160,7 @@ call is `chezmoi --source <repo>/<configs> --no-pager …`
   `machine new` applies drifted root configs after the core
   programs (no package overwrites them) and before the core scripts
   (which may read them), shown as `config` rows in its plan; when the
-  plan can't read them (chezmoi not installed yet, or sudo needed) they
+  plan can't read them (chezmoi can't run, or sudo needed) they
   are one "configs outside $HOME" row, worked out after the core
   programs, and sudo is asked up front. Every
   machine gets them; a tool's `.chezmoiignore` keeps them off one.

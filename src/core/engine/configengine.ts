@@ -49,8 +49,6 @@ export interface RootSide {
   sudo: boolean;
   /** home is the user's HOME, for the templates. */
   home: string;
-  /** bin is chezmoi as this user finds it, absolute when it can be: sudo's PATH may not have it (secure_path). */
-  bin: string;
   /** toolOf is the tool a source path (relative to dir) was built from. */
   toolOf(sourceRelative: string): string;
   /** exists says whether an absolute path is there (a folder chezmoi would create or leave alone). */
@@ -85,11 +83,16 @@ export class ConfigEngine {
   private readonly sources: ConfigSource[];
   private reason: string | undefined;
 
-  /** sources: a source without a label ("") is "this repo"; env undefined = the environment as it is. */
+  /**
+   * sources: a source without a label ("") is "this repo"; env undefined =
+   * the environment as it is; bin is the chezmoi every source runs, absolute
+   * (sudo's PATH may not have it: secure_path).
+   */
   constructor(
     private readonly runner: ProcessRunner,
     sources: readonly ConfigSource[],
     private readonly env: Record<string, string> | undefined,
+    readonly bin: string,
   ) {
     this.sources = sources.map((s) => (s.label === "" ? { ...s, label: "this repo" } : { ...s }));
   }
@@ -270,7 +273,7 @@ export class ConfigEngine {
     if (this.sources.length === 1 && this.sources[0]!.root === undefined) {
       const source = this.sources[0]!;
       const paths = targets !== undefined ? await this.paths(source, targets) : "";
-      return { line: chezmoi(source) + flags + paths, cwd: "", env: this.env };
+      return { line: chezmoi(this.bin, source) + flags + paths, cwd: "", env: this.env };
     }
     // Each source applies its own targets, the parent's first.
     const managed = await this.managed();
@@ -291,7 +294,7 @@ export class ConfigEngine {
         if (await this.rootWork(m.source, m.source.root, mine)) out.push(await this.rootApply(m.source, m.source.root, flags, mine));
         continue;
       }
-      out.push(chezmoi(m.source) + flags + (mine === undefined ? "" : await this.paths(m.source, mine)));
+      out.push(chezmoi(this.bin, m.source) + flags + (mine === undefined ? "" : await this.paths(m.source, mine)));
     }
     if (out.length === 0) out = ["true"];
     return { line: out.join(" && "), cwd: "", env: this.env };
@@ -317,7 +320,7 @@ export class ConfigEngine {
       const onTheWay = targets === undefined || targets.some((t) => t.startsWith("/" + target + "/"));
       if (onTheWay && (!root.exists(m.absolute) || sourceName !== name)) folders.push(m.absolute);
     }
-    const run = (args: string) => rootChezmoi(source, root, this.env, root.sudo) + args;
+    const run = (args: string) => rootChezmoi(this.bin, source, root, this.env, root.sudo) + args;
     const sudo = root.sudo ? "sudo " : "";
     const steps: string[] = [];
     const dir = shellQuote(dirOf(root.state));
@@ -390,7 +393,7 @@ export class ConfigEngine {
 
   private async ask(source: ConfigSource, args: string): Promise<string> {
     const root = source.root;
-    const base = root === undefined ? chezmoi(source) : rootChezmoi(source, root, this.env, false);
+    const base = root === undefined ? chezmoi(this.bin, source) : rootChezmoi(this.bin, source, root, this.env, false);
     let result = await this.runner.capture({ line: base + " " + args, cwd: "", env: this.env });
     if (success(result)) return result.stdout;
     // A root target (or root's state) this user can't read: again as root,
@@ -400,23 +403,23 @@ export class ConfigEngine {
       if (!success(await this.runner.capture({ line: "sudo -n true", cwd: "", env: undefined }))) {
         throw new ConfigNeedsSudoException(firstLine(result) + " (it needs sudo)");
       }
-      const asRoot = rootChezmoi(source, root, this.env, true).replace(/^sudo /, "sudo -n ");
+      const asRoot = rootChezmoi(this.bin, source, root, this.env, true).replace(/^sudo /, "sudo -n ");
       result = await this.runner.capture({ line: asRoot + " " + args, cwd: "", env: this.env });
       if (success(result)) return result.stdout;
     }
-    if (result.exitCode === 127) throw new ConfigException("chezmoi is not on PATH");
+    if (result.exitCode === 127) throw new ConfigException("chezmoi isn't there: " + this.bin);
     throw new ConfigException(firstLine(result));
   }
 }
 
-/** newConfigEngine is chezmoi over sources (a source without a label is "this repo"), run with env. */
-export function newConfigEngine(runner: ProcessRunner, sources: readonly ConfigSource[], env: Record<string, string> | undefined): ConfigEngine {
-  return new ConfigEngine(runner, sources, env);
+/** newConfigEngine is bin over sources (a source without a label is "this repo"), run with env. */
+export function newConfigEngine(runner: ProcessRunner, sources: readonly ConfigSource[], env: Record<string, string> | undefined, bin: string): ConfigEngine {
+  return new ConfigEngine(runner, sources, env, bin);
 }
 
-/** newSingleConfigEngine is chezmoi over one source directory, this repo's. */
-export function newSingleConfigEngine(runner: ProcessRunner, sourceDir: string): ConfigEngine {
-  return new ConfigEngine(runner, [{ dir: sourceDir, label: "" }], undefined);
+/** newSingleConfigEngine is bin over one source directory, this repo's. */
+export function newSingleConfigEngine(runner: ProcessRunner, sourceDir: string, bin: string): ConfigEngine {
+  return new ConfigEngine(runner, [{ dir: sourceDir, label: "" }], undefined, bin);
 }
 
 /** firstLine is a failed chezmoi's reason, one line: its first words on stderr, else stdout, else the exit code. */
@@ -431,13 +434,13 @@ function firstLine(result: { exitCode: number; stdout: string; stderr: string })
   return line.startsWith("chezmoi") ? line : "chezmoi: " + line;
 }
 
-/** chezmoiLine is chezmoi over source, as this user: a root source too (reading needs no root). */
-export function chezmoiLine(source: ConfigSource, env: Record<string, string> | undefined): string {
-  return source.root === undefined ? chezmoi(source) : rootChezmoi(source, source.root, env, false);
+/** chezmoiLine is bin over source, as this user: a root source too (reading needs no root). */
+export function chezmoiLine(bin: string, source: ConfigSource, env: Record<string, string> | undefined): string {
+  return source.root === undefined ? chezmoi(bin, source) : rootChezmoi(bin, source, source.root, env, false);
 }
 
-function chezmoi(source: ConfigSource): string {
-  return "chezmoi --source " + shellQuote(source.dir) + " --no-pager";
+function chezmoi(bin: string, source: ConfigSource): string {
+  return shellQuote(bin) + " --source " + shellQuote(source.dir) + " --no-pager";
 }
 
 /**
@@ -445,9 +448,9 @@ function chezmoi(source: ConfigSource): string {
  * root's state and cache; asRoot runs it with sudo, passing the user's HOME
  * and the LOADOUT_* variables (sudo clears the environment).
  */
-function rootChezmoi(source: ConfigSource, root: RootSide, env: Record<string, string> | undefined, asRoot: boolean): string {
+function rootChezmoi(bin: string, source: ConfigSource, root: RootSide, env: Record<string, string> | undefined, asRoot: boolean): string {
   const args =
-    shellQuote(root.bin) + " --source " + shellQuote(source.dir) + " --destination " + shellQuote(root.destination) +
+    shellQuote(bin) + " --source " + shellQuote(source.dir) + " --destination " + shellQuote(root.destination) +
     " --config /dev/null --config-format toml --persistent-state " + shellQuote(root.state) +
     " --cache " + shellQuote(root.cache) + " --no-pager";
   // One umask on both sides: chezmoi computes a file's mode from it, so an

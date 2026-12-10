@@ -41,7 +41,7 @@ esac
 SH
 chmod +x "$TF/bin/chezmoi"
 export TF
-tf_loadout() { PATH="$TF/bin:$PATH" HOME="$TF/home" "$BIN" "$@"; }
+tf_loadout() { LOADOUT_CHEZMOI="$TF/bin/chezmoi" HOME="$TF/home" "$BIN" "$@"; }
 
 basic_repo repo
 repo_opt repo/loadout.ts 'dotfiles: { tools: "tools/*", home: ".home", root: ".root" }'
@@ -159,5 +159,5 @@ mistake "a build in a tool folder" 'dotfiles: { tools: "tools/*", home: "tools/b
 ok "the dotfiles object's mistakes are refused by compile, each named"
 
 OUT=$("$BIN" --help chezmoi 2>&1) || fail "loadout --help chezmoi: $OUT"
-echo "$OUT" | grep -q 'Run chezmoi over this repo' || fail "loadout --help chezmoi prints its help: $OUT"
+echo "$OUT" | grep -q 'Run the chezmoi built into loadout (2[.0-9]*) over this repo' || fail "loadout --help chezmoi prints its help: $OUT"
 ok "loadout --help chezmoi prints its help"

@@ -17,8 +17,8 @@ $ curl -fsSL https://raw.githubusercontent.com/josemiguelo/loadout/master/instal
 ```
 
 It installs `~/.local/bin/loadout` and nothing else. The binary is about
-70 MB (90 MB on Linux): bun is inside it, and it is also the bun your
-TypeScript scripts run with.
+110 MB (135 MB on Linux): bun is inside it, and it is also the bun your
+TypeScript scripts run with; so is chezmoi, which applies your dotfiles.
 
 ## How it thinks
 
@@ -46,7 +46,8 @@ TypeScript scripts run with.
   each tool is one folder (its manifest, its scripts, `home/` for `$HOME`,
   `root/` for `/`), compile builds chezmoi's sources from them, files outside
   `$HOME` are applied as root, and `loadout chezmoi` runs chezmoi with the two
-  kept in step. `commands: { files: "loadouts/*/.loadout/bin/*.ts", into:
+  kept in step. chezmoi comes with loadout: nothing to install, the same
+  version on every machine. `commands: { files: "loadouts/*/.loadout/bin/*.ts", into:
   ".local/bin" }` puts TypeScript files in your PATH as commands, each
   started by loadout in a few milliseconds.
 - **Scripts in TypeScript, on a bare machine.** loadout is a bun: every

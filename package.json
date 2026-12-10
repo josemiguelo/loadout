@@ -2,14 +2,16 @@
   "name": "loadout",
   "private": true,
   "type": "module",
-  "description": "loadout, compiled by bun into one executable per target (src/main.ts); the executable is its own bun.",
+  "description": "loadout, compiled by bun into one executable per target (src/main.ts); the executable is its own bun and carries chezmoi.",
   "packageManager": "bun@1.4.3",
   "engines": {
     "bun": "1.4.3"
   },
   "scripts": {
-    "build": "bun run sdk-types && bun build --compile --compile-autoload-package-json --compile-autoload-tsconfig --no-compile-autoload-dotenv --no-compile-autoload-bunfig --bytecode --format=cjs --minify src/main.ts --outfile build/loadout",
+    "build": "bun run sdk-types && bun run fetch-chezmoi && bun build --compile --compile-autoload-package-json --compile-autoload-tsconfig --no-compile-autoload-dotenv --no-compile-autoload-bunfig --bytecode --format=cjs --minify src/main.ts --outfile build/loadout",
     "sdk-types": "bun src/compile/sdktypes.ts",
+    "fetch-chezmoi": "bun src/core/chezmoi/fetch.ts",
+    "postinstall": "bun src/core/chezmoi/fetch.ts",
     "test": "bun test src",
     "typecheck": "tsc --noEmit -p ."
   },

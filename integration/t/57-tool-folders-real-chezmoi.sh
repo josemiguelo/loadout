@@ -1,15 +1,16 @@
-# Tool folders against the real chezmoi, where the stubs of 56 and 110 can't
-# tell: modes, umasks, chezmoi's own writes into a build, a failing apply.
-# Every command runs with a scratch HOME and XDG_* and a stand-in for /
-# (LOADOUT_ROOT_DESTINATION), so nothing reads or writes the developer's
-# dotfiles or the real /. Skipped where chezmoi isn't installed.
+# Tool folders against the real chezmoi, the one loadout carries, where the
+# stubs of 56 and 110 can't tell: modes, umasks, chezmoi's own writes into a
+# build, a failing apply. Every command runs with a scratch HOME and XDG_*
+# and a stand-in for / (LOADOUT_ROOT_DESTINATION), so nothing reads or
+# writes the developer's dotfiles or the real /. Plain chezmoi (cz) is the
+# `chezmoi` loadout writes into the scratch data folder.
 
 real_chezmoi_tests() {
     local H="$PWD/home" R="$PWD/slash"
     mkdir -p "$H" "$R/etc"
     # rc: loadout, cz: plain chezmoi, both in the scratch home.
     rc() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" LOADOUT_ROOT_DESTINATION="$R" "$BIN" "$@"; }
-    cz() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" chezmoi "$@"; }
+    cz() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" "$H/.local/share/loadout/bin/chezmoi" "$@"; }
     mode() { stat -c '%a' "$1" 2>/dev/null || stat -f '%Lp' "$1"; }
 
     basic_repo repo
@@ -88,14 +89,14 @@ real_chezmoi_tests() {
     [ ! -e "$S/.chezmoiignore" ] || fail "and the build's joined copy goes"
     ok "a tool's last .chezmoiignore going removes the build's copy, blocking nothing"
 
-    # --- setup plans / configs before chezmoi is installed --------------------------------------
+    # --- setup plans / configs chezmoi can't read --------------------------------------------
     mkdir -p nochezmoi && printf '#!/bin/sh\necho "sh: chezmoi: not found" >&2\nexit 127\n' > nochezmoi/chezmoi && chmod +x nochezmoi/chezmoi
     echo 'more' >> repo/tools/kb/root/etc/udev/kb.rules
-    OUT=$(PATH="$PWD/nochezmoi:$PATH" rc --repo repo --machine m1 machine new --dry-run 2>&1) || fail "setup plans without chezmoi: $OUT"
-    echo "$OUT" | grep -q 'configs outside \$HOME *config' || fail "the / configs are one row until chezmoi is there: $OUT"
+    OUT=$(LOADOUT_CHEZMOI="$PWD/nochezmoi/chezmoi" rc --repo repo --machine m1 machine new --dry-run 2>&1) || fail "setup plans when chezmoi can't run: $OUT"
+    echo "$OUT" | grep -q 'configs outside \$HOME *config' || fail "the / configs are one row while chezmoi can't read them: $OUT"
     OUT=$(rc --repo repo --machine m1 machine new --dry-run 2>&1)
     echo "$OUT" | grep -qE '/kb +config' || fail "with chezmoi, the drifted / config by name: $OUT"
-    ok "machine new plans / configs before chezmoi is installed, and names them once it is"
+    ok "machine new plans / configs as one row while chezmoi can't read them, and names them once it can"
 
     # --- a child reached through a symlink, its parent with tool folders --------------------------
     local P; P=$(cd repo && pwd -P)
@@ -247,7 +248,7 @@ commands_tests() {
     local H="$PWD/home"
     mkdir -p "$H"
     rc() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" "$BIN" "$@"; }
-    cz() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" chezmoi "$@"; }
+    cz() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" "$H/.local/share/loadout/bin/chezmoi" "$@"; }
 
     basic_repo repo
     repo_opt repo/loadout.ts 'dotfiles: { tools: "tools/*", home: ".home", commands: { files: "tools/*/.loadout/bin/*.ts", into: ".local/bin" } }'
@@ -273,10 +274,6 @@ commands_tests() {
     ok "a plain chezmoi re-add over a shim is kept and refused; deleting it brings the shim back"
 }
 
-if command -v chezmoi >/dev/null 2>&1; then
-    real_chezmoi_tests
-    cd "$(new_work)" && safety_tests
-    cd "$(new_work)" && commands_tests
-else
-    echo "skip 57-tool-folders-real-chezmoi: chezmoi isn't installed"
-fi
+real_chezmoi_tests
+cd "$(new_work)" && safety_tests
+cd "$(new_work)" && commands_tests

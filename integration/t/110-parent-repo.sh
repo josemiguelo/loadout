@@ -133,7 +133,7 @@ esac
 SH
 chmod +x "$CZ/bin/chezmoi"
 export CZ
-cz_loadout() { PATH="$CZ/bin:$PATH" "$BIN" "$@"; }
+cz_loadout() { LOADOUT_CHEZMOI="$CZ/bin/chezmoi" "$BIN" "$@"; }
 
 repo_opt dots/loadout.ts 'dotfiles: "configs"'
 grep -q 'dotfiles: "configs"' dots/loadout.ts || fail "the parent fixture declares configs"
@@ -247,7 +247,7 @@ case "\$*" in
 esac
 EOF2
 chmod +x fakecurl/curl
-OUT=$(PATH="$CZ/bin:$PWD/fakecurl:$PATH" self/loadout --repo work --machine work machine sync 2>&1) || fail "the child's sync compiles, then upgrades: $OUT"
+OUT=$(LOADOUT_CHEZMOI="$CZ/bin/chezmoi" PATH="$PWD/fakecurl:$PATH" self/loadout --repo work --machine work machine sync 2>&1) || fail "the child's sync compiles, then upgrades: $OUT"
 echo "$OUT" | grep -q "parent dots changed: compiling" || fail "it compiles first: $OUT"
 echo "$OUT" | grep -q "new loadout: 1 1" || fail "the upgraded sync is told the lock was compiled: $OUT"
 ok "a child's sync that compiles and then upgrades tells the next sync it compiled"

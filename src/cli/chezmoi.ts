@@ -3,6 +3,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { carryOver, drift, driftMessage, planBuild, type Plan, snapshot, type Snapshot, writeBuild } from "../core/configbuild/configbuild.ts";
 import * as engine from "../core/engine/index.ts";
+import { version as chezmoiVersion } from "../core/chezmoi/chezmoi.ts";
 import { envVar } from "../core/platform/platform.ts";
 import type { Command } from "./args.ts";
 import { askForSudoUpfront } from "./converge.ts";
@@ -39,7 +40,7 @@ const loadoutsFlags = ["--source", "-S", "--config", "-c", "--persistent-state",
 const refused: Record<string, string> = {
   init: "the repo is set up already: chezmoi's source is the repo's dotfiles (loadout repo init scaffolds one)",
   update: "run: loadout machine sync",
-  upgrade: "upgrade chezmoi with the machine's package manager (loadout upgrade)",
+  upgrade: "chezmoi comes with loadout: run loadout self upgrade",
   purge: "it deletes chezmoi's source: remove the dotfiles from loadout.ts instead",
   git: "run git in the repo itself",
   push: "run git in the repo itself (or: loadout machine sync)",
@@ -84,7 +85,7 @@ export function newChezmoiCmd(): Command {
   const cmd = subcommand(
     "chezmoi",
     commandHelp(
-      "Run chezmoi over this repo's configs. With tool folders, a path outside $HOME goes to the / configs, and what re-add, add, merge, chattr and forget write lands in the tool's folder.",
+      "Run the chezmoi built into loadout (" + chezmoiVersion + ") over this repo's configs. With tool folders, a path outside $HOME goes to the / configs, and what re-add, add, merge, chattr and forget write lands in the tool's folder.",
       "--tool <name>  with add: the tool folder a new file goes into",
     ),
     [{ name: "args", help: "chezmoi's command and arguments", optional: true, multiple: true }],
@@ -170,8 +171,8 @@ async function runChezmoi(given: string[]): Promise<number> {
   let code = 0;
   if (runHome) {
     const homeArgs = args.filter((x) => !rootPaths.includes(x));
-    if (sub === "source-path") code = await sourcePath(a.runner, engine.chezmoiLine(home!, env) + words2(homeArgs), env);
-    else code = await a.runner.inherit({ line: engine.chezmoiLine(home!, env) + words2(homeArgs), cwd: "", env });
+    if (sub === "source-path") code = await sourcePath(a.runner, engine.chezmoiLine(configs.bin, home!, env) + words2(homeArgs), env);
+    else code = await a.runner.inherit({ line: engine.chezmoiLine(configs.bin, home!, env) + words2(homeArgs), cwd: "", env });
   }
   if (runRoot && code === 0) {
     const rootArgs = args.filter((x) => !homePaths.includes(x));
@@ -180,7 +181,7 @@ async function runChezmoi(given: string[]): Promise<number> {
     } else {
       // As this user, over a copy of root's state: chezmoi opens its state
       // to write, and root's isn't this user's.
-      const line = withStateCopy(engine.chezmoiLine(rootSource!, env), rootSource!.root!);
+      const line = withStateCopy(engine.chezmoiLine(configs.bin, rootSource!, env), rootSource!.root!);
       if (sub === "source-path") code = await sourcePath(a.runner, line.line + words2(rootArgs), env);
       else code = await a.runner.inherit({ line: line.line + words2(rootArgs), cwd: "", env });
       line.done();

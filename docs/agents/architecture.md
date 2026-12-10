@@ -4,7 +4,8 @@ TypeScript under `src/`, compiled by `bun build --compile` into one
 executable per target (`package.json`'s build; release.yml for linux-x64,
 linux-arm64, macos-arm64 and macos-x64, all cross-compiled from one Linux
 runner). The executable carries its bun runtime, about 70–90 MB, and is
-also the bun its manifests and scripts run with. Imports are relative,
+also the bun its manifests and scripts run with; and chezmoi, about 40 MB
+more. Imports are relative,
 with the `.ts` extension. The modules depend downwards: model ← assemble ←
 core and compile; core ← app ← cli and tui; only cli (`compile`) imports
 compile, and cli and tui never import each other (they meet in app).
@@ -82,6 +83,9 @@ src/
                    order, writeIfChanged; lastWarnings
     coremodel/     what the binary observes: MachineState and its parts, SystemInfo
     bun/           the `bun` wrapper (see "loadout is the bun")
+    chezmoi/       the chezmoi loadout carries (see "loadout carries chezmoi"):
+                   release.json pins it, fetch.ts (build-time) puts it at
+                   build/chezmoi/chezmoi, chezmoi.ts embeds and writes it
     exec/          ProcessRunner + ShellRunner; ALL process use goes through
                    it (tests use fakeexec). capture and inherit (sudo,
                    progress), each taking a ShellCommand (line, cwd, env), run
@@ -347,6 +351,37 @@ loadout wrote stay byte-identical.
   run` (`bun install` becomes "Script not found"). Other subcommands (`bun
   test`, `bun install`'s lifecycle scripts) still pass it on.
 
+
+## loadout carries chezmoi
+
+> **Decided.** chezmoi is part of the loadout binary, never looked up on
+> PATH: a new machine needs only loadout, and every machine runs the one
+> chezmoi version loadout was built and tested with (its output is parsed:
+> `status` columns, `managed` JSON, known flags and commands). A chezmoi
+> upgrade is a loadout release.
+
+- **Pinned in `src/core/chezmoi/release.json`**: the version and each
+  release asset's sha256 (from chezmoi's `checksums.txt`). A bump edits
+  both; `fetch.ts` refuses an archive whose sha256 differs.
+- **Embedded per target**: `bun run fetch-chezmoi [bun-target]` puts that
+  target's binary at `build/chezmoi/chezmoi` (git-ignored; archives cached
+  in `build/chezmoi/cache`), which `chezmoi.ts` imports `with { type:
+  "file" }`, so bun embeds it. One fixed path, so every cross-build fetches
+  its target's right before compiling it (ci.yml, release.yml).
+  `postinstall` fetches this host's, so `bun install` is enough for the
+  tests and tsc (`embedded.d.ts` types the import); a build fails when the
+  file is missing.
+- **Written once per version**: `ensure(folder)` writes
+  `<folder>/.chezmoi-<version>` from the embedded file when it isn't there
+  (temp file and rename), removing other versions' binaries, and a
+  `chezmoi` wrapper (`#!/bin/sh`, `$LOADOUT_CHEZMOI` when set, else `exec
+  '<binary>'`). The folder is the bun wrapper's, so manifest commands find
+  that `chezmoi` first on PATH (`AppContext.bunDir()`).
+- **loadout's own calls** (`ConfigEngine`, `loadout chezmoi`) run
+  `bin(folder)`: the binary's absolute path (sudo's `secure_path` needn't
+  have it), or `$LOADOUT_CHEZMOI` (the integration suite's stubs), refused
+  when it isn't an executable. chezmoi's licence ships inside it: `chezmoi
+  license`.
 ## The home screen's machinery
 
 - **Its own renderer** (tui/renderer.ts): the alternate screen, changed

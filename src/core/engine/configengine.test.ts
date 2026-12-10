@@ -12,12 +12,12 @@ import { newStatusEngine, toolDownMessage } from "./statusengine.ts";
 import { contains, laptop, refused, repoFrame } from "./testhelpers.ts";
 import { newVersionChecker } from "./versionchecker.ts";
 
-const cz = "chezmoi --source '/repo/configs' --no-pager";
+const cz = "'chezmoi' --source '/repo/configs' --no-pager";
 const czManaged = cz + " managed --include files,symlinks";
 const czStatus = cz + " status --include files,symlinks";
 
 function configs(runner: Runner): ConfigEngine {
-  return newSingleConfigEngine(runner, "/repo/configs");
+  return newSingleConfigEngine(runner, "/repo/configs", "chezmoi");
 }
 
 const managedOut = ".config/tmux/tmux.conf\n.config/zsh/.zshrc\n.config/zsh/conf.d/a.zsh\n.config/starship.toml\n.zshenv\n.local/bin/x\n";
@@ -58,12 +58,12 @@ test("only files edited here that apply would replace need a decision", async ()
   expect(await engine.edited([".zshenv"])).toEqual([]);
 });
 
-test("without chezmoi the units last seen are unknown", async () => {
+test("when chezmoi can't be run the units last seen are unknown", async () => {
   const engine = configs(newRunner()); // every command: exit 127
   const observed = await engine.observe(mapOf(["zsh", applied()]));
   expect([...observed.keys()]).toEqual(["zsh"]);
-  configEq({ status: "unknown", files: [], reason: "chezmoi is not on PATH" }, observed.get("zsh"));
-  expect(engine.lastReason()).toBe("chezmoi is not on PATH");
+  configEq({ status: "unknown", files: [], reason: "chezmoi isn't there: chezmoi" }, observed.get("zsh"));
+  expect(engine.lastReason()).toBe("chezmoi isn't there: chezmoi");
 });
 
 test("a chezmoi error is the reason in its own words", async () => {
@@ -100,8 +100,8 @@ test("a chezmoi that can't answer is a refusal", async () => {
 // ─── a child repo: its parent's source and its own ──
 // docs/agents/child-repos.md
 
-const parentCz = "chezmoi --source '/dots/configs' --no-pager";
-const childCz = "chezmoi --source '/work/configs' --no-pager";
+const parentCz = "'chezmoi' --source '/dots/configs' --no-pager";
+const childCz = "'chezmoi' --source '/work/configs' --no-pager";
 
 const loadoutEnv = { LOADOUT_REPO: "/work", LOADOUT_MACHINE: "work" };
 
@@ -113,6 +113,7 @@ function both(runner: Runner): ConfigEngine {
       { dir: "/work/configs", label: "" },
     ],
     loadoutEnv,
+    "chezmoi",
   );
 }
 
@@ -173,7 +174,7 @@ test("a refresh names the tools and configs that could not answer", async () => 
   const previous: MachineState = newMachineState({ configs: mapOf(["zsh", applied()]) });
   const state = await engine.refresh(m, laptop, previous, new Map());
   expect(state.configs.get("zsh")!.status).toBe("unknown");
-  expect(engine.lastConfigsDown()).toBe("chezmoi is not on PATH");
+  expect(engine.lastConfigsDown()).toBe("chezmoi isn't there: chezmoi");
   expect(engine.lastScriptDetail()).toEqual(new Map([["dotfiles", "sh: command not found"]]));
   // bat's check goes through pm, which isn't there.
   const down = engine.lastToolsDown();
@@ -207,13 +208,13 @@ function withRoot(runner: Runner, there: string[] = ["/etc", "/etc/udev"]): Conf
           cache: "/var/cache/loadout/chezmoi",
           sudo: true,
           home: "/home/u",
-          bin: "chezmoi",
           toolOf: (rel) => (rel.startsWith("etc/udev") ? "keychron" : "t2"),
           exists: (p) => there.includes(p),
         },
       },
     ],
     { LOADOUT_REPO: "/repo", LOADOUT_MACHINE: "laptop", LOADOUT_USER: "u" },
+    "chezmoi",
   );
 }
 
@@ -339,7 +340,6 @@ test("each root source is asked about its own targets only, a parent's and a chi
     cache: "/var/cache/loadout/chezmoi",
     sudo: true,
     home: "/home/u",
-    bin: "chezmoi",
     toolOf: (rel: string) => (dir.includes("parent") ? "kb" : "vpn") + (rel ? "" : ""),
     exists: () => true,
   });
@@ -354,6 +354,7 @@ test("each root source is asked about its own targets only, a parent's and a chi
       { dir: "/repo/.root", label: "", root: side("/repo/.root") },
     ],
     { LOADOUT_REPO: "/repo", LOADOUT_MACHINE: "laptop", LOADOUT_USER: "u" },
+    "chezmoi",
   );
   expect(await engine.rootNeedsSudo(["/etc/vpn"])).toBe(true);
   // The parent was never asked about /etc/vpn, which it doesn't manage.

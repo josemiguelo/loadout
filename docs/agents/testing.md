@@ -37,16 +37,19 @@
   behavior change, in the file whose subject it is (new subject = new
   file); run that file with a name pattern while iterating. Never share
   state across files through `$WORK`. Configs tests (`t/55-configs.sh`)
-  put a stub `chezmoi` on PATH for each command only (`cz_loadout`: the
-  files are sourced into one shell, so an exported PATH would leak),
-  answering from files and logging its calls; a real chezmoi would read
-  and write the developer's own dotfiles, so "chezmoi missing" is the
-  stub's exit 127, never a PATH without it. The exception is
+  point `LOADOUT_CHEZMOI` at a stub `chezmoi` for each command only
+  (`cz_loadout`: the files are sourced into one shell, so an exported
+  variable would leak), answering from files and logging its calls; a
+  real chezmoi would read and write the developer's own dotfiles, so
+  "chezmoi can't run" is the stub's exit 127. run-tests.sh unsets
+  `LOADOUT_CHEZMOI`, so every other test runs the chezmoi the binary
+  carries. The exception is
   `t/57-tool-folders-real-chezmoi.sh`: what only the real chezmoi shows
   (modes and umasks, chezmoi's own writes into a build, a failing apply)
   runs it with a scratch `HOME` and `XDG_CONFIG_HOME`/`XDG_DATA_HOME`/
   `XDG_STATE_HOME` and a stand-in `/` (`LOADOUT_ROOT_DESTINATION`) on every
-  command, and the file skips itself where chezmoi isn't installed. A bug
+  command, and its plain chezmoi is the wrapper loadout writes into that
+  scratch data folder. A bug
   found there gets a case that fails on the code before the fix.
 - TUI: the model's reducers (`handleKey`, `handleText`, `runExited`,
   `followUp`) and pure builders (`sectionsOf`, `scriptRowsOf`,
