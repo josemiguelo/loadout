@@ -6,7 +6,12 @@ How a private repo builds on a public one.
 
 > **Decided.** One level, one parent, which knows none of its children. A name
 > both declare is an error. Nothing a command run on a child does writes under
-> the parent: the child is private, the parent public.
+> the parent: the child is private, the parent public. One exception: the SDK
+> types (`node_modules/@types/loadout`), which compile and every command that
+> reads the child write into the parent's checkout too. git ignores them and
+> they're loadout's own text, the same in every repo, so nothing of the child
+> reaches the parent; without them, the parent's checkout on a machine whose
+> loadout is the child has no types for its editor.
 
 A private repo
 names a public one in its `loadout.ts`, `repo({ parent: { name, path }
@@ -51,7 +56,8 @@ schema from the parent's checkout (tsconfig's `"parent/*"` alias, which
   when the parent's manifests changed compiles the child and commits its
   lock with the state.
 - **Privacy** is enforced (compile's and the state store's `writeIfChanged` assert the
-  child root; the parent's `StateStore` is read-only; its git only
-  pulls). `integration/t/110-parent-repo.sh` checksums the parent
-  around every command. `init --parent <path> [--name n]` scaffolds a
+  child root, except `refreshTypes` on the parent's; the parent's `StateStore` is
+  read-only; its git only pulls). `integration/t/110-parent-repo.sh` checksums
+  the parent, its types aside, around every command, and checks the types
+  are there. `init --parent <path> [--name n]` scaffolds a
   child.

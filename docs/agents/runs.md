@@ -20,7 +20,7 @@ generated and committed like the lock. It also writes
 (`"loadout"`) and TypeScript scripts (`"loadout/script"`) import, which
 are the binary's own: for the editor, never committed, and refreshed
 by every command that reads the repo, so they're never older than the
-loadout that last touched it. A repo with [tool folders](configs.md)
+loadout that last touched it; a child's also refreshes its parent's. A repo with [tool folders](configs.md)
 also gets chezmoi's sources built from them (`layout configs` and
 `root-configs`: symlinks to the tool folders' files, with the
 templates' data): derived, never committed (the repo ignores them),

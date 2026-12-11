@@ -278,7 +278,8 @@ loadout wrote stay byte-identical.
   does every command that reads the repo's lock (`refreshTypes`, from
   `AppContext.layout`), only where it differs and never failing for it:
   after an upgrade or on a fresh clone, the first command puts this
-  loadout's types there.
+  loadout's types there. A child's compile and commands write them into
+  its parent's checkout too ([child repos](child-repos.md)).
 
 ## loadout is the bun
 

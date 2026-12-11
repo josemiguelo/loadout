@@ -13,7 +13,7 @@
 // committed (a repo ignores them): compile writes them, and so does every
 // command that reads the repo (refreshBuilds), as it writes the SDKs' types.
 // A child repo builds its parent's tool folders into its own
-// .loadout-parent/, since nothing writes under the parent
+// .loadout-parent/, since nothing but the SDK types writes under the parent
 // (docs/agents/child-repos.md).
 //
 // A repo's commands (`dotfiles: { commands: { files, into } }`) are shims

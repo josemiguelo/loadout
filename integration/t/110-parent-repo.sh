@@ -172,8 +172,22 @@ OUT=$(cz_loadout --repo work --machine work machine diff 2>&1) || fail "diff run
 echo "$OUT" | grep -q "work" && echo "$OUT" | grep -q "m1" || fail "the fleet is the parent's machines and the child's: $OUT"
 ok "a child's diff shows its machines beside the parent's"
 
-# Every file under the parent, as it is now (the stub's bookkeeping aside).
-snapshot() { (cd dots && find . -type f ! -name '.stub-*' | LC_ALL=C sort | while read -r f; do printf '%s ' "$f"; cksum < "$f"; done); }
+# The SDK types are the one thing a child writes into its parent: compile
+# and every command that reads the child put them there, as the child's own.
+rm -rf dots/node_modules/@types/loadout
+"$BIN" --repo work repo compile >/dev/null 2>&1 || fail "the child compiles"
+cmp -s dots/node_modules/@types/loadout/index.d.ts work/node_modules/@types/loadout/index.d.ts ||
+    fail "a child's compile writes the SDK types into its parent: $(ls -R dots/node_modules 2>&1)"
+rm -rf dots/node_modules/@types/loadout
+cz_loadout --repo work --machine work machine status >/dev/null 2>&1 || true
+cmp -s dots/node_modules/@types/loadout/index.d.ts work/node_modules/@types/loadout/index.d.ts &&
+    cmp -s dots/node_modules/@types/loadout/package.json work/node_modules/@types/loadout/package.json ||
+    fail "a command run on the child writes them too: $(ls -R dots/node_modules 2>&1)"
+ok "a child's compile and commands write the SDK types into its parent's checkout, for its editor"
+
+# Every file under the parent, as it is now (the stub's bookkeeping and the
+# SDK types aside).
+snapshot() { (cd dots && find . -path ./node_modules/@types/loadout -prune -o -type f ! -name '.stub-*' -print | LC_ALL=C sort | while read -r f; do printf '%s ' "$f"; cksum < "$f"; done); }
 snapshot > parent.before
 "$BIN" --repo work repo compile >/dev/null 2>&1 || fail "the child compiles"
 for args in "status" "explain" "explain git" "script run where-child" "config apply" "diff" "outdated"; do
@@ -182,7 +196,7 @@ for args in "status" "explain" "explain git" "script run where-child" "config ap
 done
 snapshot > parent.after
 cmp -s parent.before parent.after || fail "no command run on the child writes into the parent: $(diff parent.before parent.after)"
-ok "compile, status, explain, script run, config apply, diff and outdated on a child leave every file of the parent as it was"
+ok "compile, status, explain, script run, config apply, diff and outdated on a child leave every other file of the parent as it was"
 
 # --- sync: pull the parent, recompile on its change, push the child only ------
 gitid() { git -C "$1" config user.email test@example.com && git -C "$1" config user.name "Integration Test"; }
@@ -303,11 +317,11 @@ machine("work", { run: [parentConfigs] });
 TS
 OUT=$("$BIN" --repo tfwork repo compile 2>&1) || fail "a child of a parent with tool folders compiles: $OUT"
 grep -q '"tools": "tools/\*"' tfwork/loadout.lock.json || fail "the child's lock records the parent's tool folders"
-before=$(cd tfdots && find . -path ./.git -prune -o -print | sort | xargs ls -ld 2>/dev/null | awk '{print $1, $NF}' | cksum)
+before=$(cd tfdots && find . \( -path ./.git -o -path ./node_modules/@types/loadout \) -prune -o -print | sort | xargs ls -ld 2>/dev/null | awk '{print $1, $NF}' | cksum)
 printf '.zshenv\n' > tfdots/tools/zsh/home/.stub-managed 2>/dev/null; rm -f tfdots/tools/zsh/home/.stub-managed
 OUT=$(cz_loadout --repo tfwork --machine work machine status 2>&1) || fail "the child's status runs: $OUT"
-after=$(cd tfdots && find . -path ./.git -prune -o -print | sort | xargs ls -ld 2>/dev/null | awk '{print $1, $NF}' | cksum)
-[ "$before" = "$after" ] || fail "nothing is written under the parent"
+after=$(cd tfdots && find . \( -path ./.git -o -path ./node_modules/@types/loadout \) -prune -o -print | sort | xargs ls -ld 2>/dev/null | awk '{print $1, $NF}' | cksum)
+[ "$before" = "$after" ] || fail "nothing but the SDK types is written under the parent"
 CHILDP=$(cd tfwork && pwd -P)
 [ "$(cd tfwork && realpath .loadout-parent/home/dot_zshenv)" = "$TFP/tools/zsh/home/dot_zshenv" ] ||
     fail "the child builds the parent's home/ files: $(ls -la tfwork/.loadout-parent/home 2>&1)"

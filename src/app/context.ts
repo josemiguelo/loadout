@@ -99,13 +99,15 @@ export class AppContext {
 
   /**
    * layout is the lock's layout, read without the checks a full load makes.
-   * Reading it refreshes the repo's SDK types (refreshTypes): every command
-   * that reads the repo does.
+   * Reading it refreshes the SDK types (refreshTypes) in the repo and in its
+   * parent's checkout: every command that reads the repo does.
    */
   layout(): RepoLayout {
     return this.current().layout.get(() => {
       const layout = loader.readLayout(this.repoRoot);
       refreshTypes(this.repoRoot);
+      const parentRoot = this.parentRootNow(layout);
+      if (parentRoot !== "") refreshTypes(parentRoot);
       // chezmoi's sources built from tool folders aren't committed: every
       // command brings them up to date before chezmoi reads them.
       this.refreshBuildsNow(layout);
@@ -113,17 +115,20 @@ export class AppContext {
     });
   }
 
+  /** parentRootNow is the parent's checkout, "" for a repo without one or a parent that's missing: the load says so. */
+  private parentRootNow(layout: RepoLayout): string {
+    try {
+      return loader.parentRoot(this.repoRoot, layout, home());
+    } catch {
+      return "";
+    }
+  }
+
   /** refreshBuildsNow brings the builds of tool folders up to date (configbuild.refreshBuilds); best effort, the load reports what's off. */
   private refreshBuildsNow(layout: RepoLayout): void {
     if (layout.build === undefined && layout.parent?.build === undefined) return;
-    let parentRoot = "";
     try {
-      parentRoot = loader.parentRoot(this.repoRoot, layout, home());
-    } catch {
-      // A missing parent: the load says so.
-    }
-    try {
-      refreshBuilds(this.canonicalRoot(), loader.readManifest(this.repoRoot), parentRoot);
+      refreshBuilds(this.canonicalRoot(), loader.readManifest(this.repoRoot), this.parentRootNow(layout));
     } catch {
       // The load says what's wrong.
     }

@@ -48,7 +48,10 @@ export const entryFile = "loadout.ts";
  * as an @types package the TypeScript server finds with no tsconfig entry.
  * In node_modules, so it's never committed. The modules themselves are the
  * binary's (core/bun's preload), so a repo's types are always the
- * loadout's that compiles it and runs its scripts.
+ * loadout's that compiles it and runs its scripts. A child repo's commands
+ * write them into its parent's checkout too, the one write under a parent
+ * (docs/agents/child-repos.md): ignored by git, and loadout's own text, the
+ * same in every repo.
  */
 export const typesFile = "node_modules/@types/loadout/index.d.ts";
 
@@ -57,9 +60,10 @@ export const types: string = TypesText as string;
 
 /**
  * refreshTypes writes typesFiles into the repo at root where they differ:
- * every command that reads a repo's lock does (AppContext.layout), so the
- * editor's types are never older than the last loadout that touched the
- * repo. Best effort: a checkout it can't write keeps what it has.
+ * every command that reads a repo's lock does (AppContext.layout), in the
+ * repo and its parent's checkout, so the editor's types are never older than
+ * the last loadout that touched the repo or a child of it. Best effort: a
+ * checkout it can't write keeps what it has.
  */
 export function refreshTypes(root: string): void {
   for (const f of typesFiles) {
@@ -100,7 +104,7 @@ export interface ParentRef {
  * compile is `loadout repo compile` for the repo at root: loadout.ts run with
  * bun (a child's parent too: docs/agents/child-repos.md), the draft assembled and checked,
  * the lock (and with configs, the templates' data and partial) written when
- * it changed. The warnings (what no machine uses, transitional scripts
+ * it changed, the SDK types in the repo and its parent's checkout. The warnings (what no machine uses, transitional scripts
  * every machine has done) come back without their "warning: " prefix; they
  * never stop a compile. Throws a refusal (ManifestException) or an I/O error.
  */
@@ -147,6 +151,7 @@ export async function compile(root: string): Promise<string[]> {
     };
     parentFS = parent.fs;
     parentAt = parent.root;
+    refreshTypes(parentAt);
     inherited = declaredNames(parent.draft);
   }
   const repoFS = dirFS(root);
