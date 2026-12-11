@@ -5,6 +5,13 @@
 # writes the developer's dotfiles or the real /. Plain chezmoi (cz) is the
 # `chezmoi` loadout writes into the scratch data folder.
 
+# Where loadout keeps root's chezmoi state and cache under /, as rootSide
+# (src/app/context.ts) does on this OS.
+case "$(uname)" in
+    Darwin) ROOT_STATE=var/db/loadout ROOT_CACHE=Library/Caches/loadout ;;
+    *) ROOT_STATE=var/lib/loadout ROOT_CACHE=var/cache/loadout ;;
+esac
+
 real_chezmoi_tests() {
     local H="$PWD/home" R="$PWD/slash"
     mkdir -p "$H" "$R/etc"
@@ -20,7 +27,7 @@ real_chezmoi_tests() {
     echo '.zcompdump' > repo/tools/zsh/home/.chezmoiignore
     echo 'rule' > repo/tools/kb/root/etc/udev/kb.rules
     compile_repo repo
-    local S=repo/.home R_STATE="$R/var/lib/loadout/chezmoistate.boltdb"
+    local S=repo/.home R_STATE="$R/$ROOT_STATE/chezmoistate.boltdb"
 
     # --- apply --dry-run writes nothing, / included ---------------------------------
     OUT=$(rc --repo repo --machine m1 chezmoi apply --dry-run 2>&1) || fail "loadout chezmoi apply --dry-run: $OUT"
@@ -116,7 +123,7 @@ TS
 # chezmoi's own state and cache left out.
 snap() {
     (cd "$1" && find . \( -path ./.config/chezmoi -o -path ./.cache -o -path ./.local/state -o -path ./.local/share/chezmoi \
-        -o -path ./var/lib/loadout -o -path ./var/cache/loadout \) -prune -o -print | LC_ALL=C sort |
+        -o -path ./$ROOT_STATE -o -path ./$ROOT_CACHE \) -prune -o -print | LC_ALL=C sort |
         while IFS= read -r p; do
             if [ -L "$p" ]; then echo "$p link $(readlink "$p")"
             elif [ -d "$p" ]; then echo "$p dir $(stat -c '%a' "$p" 2>/dev/null || stat -f '%Lp' "$p")"
@@ -196,9 +203,9 @@ safety_tests() {
 
     # re-add of a / file, root's state not this user's: as this user, over a copy.
     echo 'local tweak' >> "$R/etc/udev/kb.rules"
-    chmod 444 "$R/var/lib/loadout/chezmoistate.boltdb"; chmod 555 "$R/var/lib/loadout"
+    chmod 444 "$R/$ROOT_STATE/chezmoistate.boltdb"; chmod 555 "$R/$ROOT_STATE"
     code=0; OUT=$(rc --repo safe --machine m1 chezmoi re-add "$R/etc/udev/kb.rules" 2>&1) || code=$?
-    chmod 755 "$R/var/lib/loadout"; chmod 644 "$R/var/lib/loadout/chezmoistate.boltdb"
+    chmod 755 "$R/$ROOT_STATE"; chmod 644 "$R/$ROOT_STATE/chezmoistate.boltdb"
     [ $code -eq 0 ] || fail "re-add of a / file with root's state read-only: $OUT"
     grep -q 'local tweak' safe/tools/kb/root/etc/udev/kb.rules || fail "the / file's edit is in the tool's root/"
     ok "loadout chezmoi re-add of a / file works with root's state out of this user's reach"
