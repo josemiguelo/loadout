@@ -149,7 +149,7 @@ async function runChezmoi(given: string[]): Promise<number> {
         continue;
       }
       const x = args[i]!;
-      const full = x === "~" ? userHome : x.startsWith("~/") ? path.join(userHome, x.slice(2)) : path.resolve(process.cwd(), x);
+      const full = targetPath(x, process.cwd(), userHome);
       args[i] = full;
       if (rootSource !== undefined && !inside(full, userHome)) rootPaths.push(full);
       else homePaths.push(full);
@@ -309,6 +309,25 @@ function toolsBase(glob: string): string {
   const segs = glob.split("/");
   const i = segs.findIndex((s) => s.includes("*") || s.includes("?"));
   return i <= 0 ? "." : segs.slice(0, i).join("/");
+}
+
+/**
+ * targetPath is a target argument as a full path: `~` and `~/…` under home,
+ * a relative one from cwd. The working directory comes with its symlinks
+ * resolved and $HOME as written: a path under home's real path is put back
+ * under home, where chezmoi's destination is, or a $HOME through a symlink
+ * would send `apply zsh` from ~/.config to the / configs.
+ */
+export function targetPath(x: string, cwd: string, home: string): string {
+  const full = x === "~" ? home : x.startsWith("~/") ? path.join(home, x.slice(2)) : path.resolve(cwd, x);
+  if (home === "" || inside(full, home)) return full;
+  let real: string;
+  try {
+    real = fs.realpathSync(home);
+  } catch {
+    return full; // No such home: nothing to put back under it.
+  }
+  return real !== home && inside(full, real) ? path.join(home, full.slice(real.length)) : full;
 }
 
 function inside(p: string, dir: string): boolean {

@@ -174,7 +174,9 @@ by its absolute path.
   update` is refused as update). A target argument of a command that
   takes them is a path, `~/` and relative ones resolved from the
   working directory: outside `$HOME` it goes to the root source, inside
-  to `$HOME`'s; with none, the commands about every target (apply,
+  to `$HOME`'s (a path under `$HOME`'s real path counts as inside, put
+  back under `$HOME` as written: the working directory comes with its
+  symlinks resolved, as macOS's `/var` is `/private/var`); with none, the commands about every target (apply,
   diff, status, managed, verify, re-add, merge-all…) run over both. The
   flags that point chezmoi elsewhere (`--source`, `--config`,
   `--persistent-state`, `--cache`, `--working-tree`, `--destination`)
