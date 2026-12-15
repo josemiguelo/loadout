@@ -7,6 +7,13 @@ import { Refusal } from "../../model/index.ts";
 export class ResolutionException extends Refusal {}
 
 /**
+ * UndeclaredMachineException is a command that writes this machine's state
+ * (or applies its configs) on a machine the repo doesn't declare: nothing
+ * was written, and the usual cause is the wrong --repo or machine name.
+ */
+export class UndeclaredMachineException extends Refusal {}
+
+/**
  * UpgradeException is a mechanism that can't be upgraded, and why —
  * refusals are explicit, never silent.
  */

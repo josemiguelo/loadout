@@ -32,6 +32,7 @@ async function runApply(names: string[], force: boolean): Promise<void> {
   if (configs === undefined) throw new engine.ConfigException("this repo has no configs (layout configs)");
   const manifest = a.loadManifest();
   const system = a.detectSystem();
+  a.requireDeclared(manifest, system);
 
   const { targets, apply } = await withSudo(a.runner, async () => {
     const units = await configs.units();

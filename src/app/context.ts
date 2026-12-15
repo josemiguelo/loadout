@@ -202,6 +202,32 @@ export class AppContext {
     return forMachine(manifest, this.detectSystem().machine);
   }
 
+  /**
+   * requireDeclared refuses a machine the repo doesn't declare, before a
+   * command writes its state or applies its configs: a wrong --repo (the
+   * parent's, with a child's machine name) must not leave a state file, or
+   * configs rendered with the data defaults, behind.
+   */
+  requireDeclared(manifest: Manifest, system: SystemInfo): void {
+    if (manifest.machines.has(system.machine)) return;
+    const declared = [...manifest.machines.keys()].sort();
+    throw new engine.UndeclaredMachineException(
+      "machine '" + system.machine + "' is not declared in the repo " + resolve(this.repoRoot) + " (" +
+        (declared.length > 0 ? "it declares: " + declared.join(", ") : "it declares no machines") + "): nothing was written. " +
+        "Check --repo / $LOADOUT_REPO and --machine / $LOADOUT_MACHINE point at the right ones, or declare it (machine \"" +
+        system.machine + "\" { … }) and run: loadout repo compile",
+    );
+  }
+
+  /**
+   * orphanStates is the machines whose state file is in this repo's own
+   * state folder but which the repo doesn't declare, by name (a parent's
+   * machines are the parent's, not orphans here).
+   */
+  orphanStates(manifest: Manifest): string[] {
+    return [...this.stateStore().readAll().keys()].filter((name) => !manifest.machines.has(name)).sort();
+  }
+
   /** detectSystem is the machine loadout runs as. */
   detectSystem(): SystemInfo {
     return this.detection.detectSystem(this.machineOverride);
@@ -353,6 +379,7 @@ export class AppContext {
     scriptResults: ReadonlyMap<string, ScriptState>,
     onPart: ((part: engine.Part) => void) | undefined,
   ): Promise<MachineState> {
+    this.requireDeclared(manifest, system);
     const store = this.stateStore();
     const previous = store.read(system.machine);
     const observer = await this.statusEngine(system);

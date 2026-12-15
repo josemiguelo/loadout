@@ -60,6 +60,34 @@ ok "sync with unchanged state commits nothing"
 echo "$OUT" | grep -q "1 program missing" || fail "sync names what's left to do: $OUT"
 ok "sync ends naming what this machine still lacks"
 
+# --- a machine the repo doesn't declare gets nothing written -------------
+# The wrong --repo with another repo's machine name (a child's machine on its
+# parent): no state file, no commit, no push, no configs applied.
+LOCAL_HEAD=$(git -C repo rev-parse HEAD)
+REMOTE_HEAD=$(git -C origin.git rev-parse HEAD)
+for cmd in "machine status" "machine sync"; do
+    OUT=$("$BIN" --repo repo --machine ghost $cmd 2>&1) && fail "$cmd must refuse an undeclared machine: $OUT"
+    echo "$OUT" | grep -q "machine 'ghost' is not declared in the repo .* (it declares: m1, m2): nothing was written" || fail "$cmd names the machine, the repo and what it declares: $OUT"
+done
+[ ! -e repo/machines/state/ghost.json ] || fail "no state file for an undeclared machine"
+[ "$(git -C repo rev-parse HEAD)" = "$LOCAL_HEAD" ] || fail "sync committed for an undeclared machine"
+[ "$(git -C origin.git rev-parse HEAD)" = "$REMOTE_HEAD" ] || fail "sync pushed for an undeclared machine"
+OUT=$("$BIN" --repo repo --machine ghost machine status --no-write 2>&1) || fail "status --no-write only observes: $OUT"
+echo "$OUT" | grep -q "warning: machine 'ghost' is not declared in the repo" || fail "status --no-write warns about the machine: $OUT"
+[ ! -e repo/machines/state/ghost.json ] || fail "status --no-write wrote a state file"
+ok "an undeclared machine is refused where it would write, and warned about where it only observes"
+
+# A state file already there for such a machine is named by status and diff.
+sed 's/"m1"/"ghost"/' repo/machines/state/m1.json > repo/machines/state/ghost.json
+for cmd in "machine diff" "machine status --no-write"; do
+    OUT=$("$BIN" --repo repo --machine m1 $cmd 2>&1 || true)
+    echo "$OUT" | grep -q "warning: machines/state/ghost.json is for a machine this repo doesn't declare" || fail "$cmd warns about the orphan state file: $OUT"
+done
+rm repo/machines/state/ghost.json
+OUT=$("$BIN" --repo repo --machine m1 machine diff 2>&1 || true)
+echo "$OUT" | grep -q "doesn't declare" && fail "a declared machine's state file is no orphan: $OUT" || true
+ok "a state file for a machine the repo doesn't declare is warned about"
+
 # A machine still on the lock an older loadout wrote, when the remote has
 # this loadout's: sync pulls before it reads the lock, so the upgrade path
 # (self upgrade, then sync) works.

@@ -109,6 +109,8 @@ async function runSync(a: AppContext, noPush: boolean, message: string | undefin
   if ("tooOld" in loaded) return upgradeAndSyncAgain(a, loaded.tooOld, recompiled, noPush, message);
   const manifest = loaded.value;
   const system = a.detectSystem();
+  // Before the configs land and before anything is committed or pushed.
+  a.requireDeclared(manifest, system);
   // Configs land before the refresh, so the state committed is what this
   // machine has after the pull. A file edited here stops the sync before
   // anything is written: only the user knows which version wins.

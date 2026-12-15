@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { installed, missing, newMachineState } from "../core/coremodel/coremodel.ts";
 import { custom, defaultRegex, manifestOf, pm, runs, version, via } from "../core/coretest/coretest.ts";
+import { encode } from "../core/state/index.ts";
 import { newDetection } from "../core/detect/detect.ts";
 import { exit, newRunner, type Runner, stderr, stdout } from "../core/exec/fakeexec/fakeexec.ts";
 import { dirFS, encodeLock, type Manifest, mapFS, newInstallVariant, newRepoLayout, sourcesHash } from "../model/index.ts";
@@ -65,6 +66,36 @@ test("the layout is read once, until reloadLayout", () => {
   expect(a.stateStore()).toBe(store);
   a.reloadLayout();
   expect(a.stateStore().pathFor("m1")).toBe(root + "/moved/m1.json");
+});
+
+test("a machine the repo doesn't declare gets no state file: the refresh refuses and writes nothing", async () => {
+  const root = repo({ ...manifestOf((b) => b.machine("m1", {})), layout: newRepoLayout({ state: "state" }) });
+  const runner = newRunner();
+  const ghost = newAppWith(root, "ghost", false, runner, newDetection(runner, mapFS({})));
+  const manifest = ghost.loadManifest();
+  await expect(ghost.refreshAndWriteState(manifest, ghost.detectSystem(), new Map())).rejects.toThrow(
+    "machine 'ghost' is not declared in the repo " + root + " (it declares: m1): nothing was written.",
+  );
+  expect(pathThere(root + "/state/ghost.json")).toBe(false);
+  // A declared machine writes its file.
+  const m1 = appOf(root);
+  await m1.refreshAndWriteState(m1.loadManifest(), m1.detectSystem(), new Map());
+  expect(pathThere(root + "/state/m1.json")).toBe(true);
+});
+
+test("requireDeclared says so when the repo declares no machine at all", () => {
+  const root = repo({ ...manifestOf(() => {}), layout: newRepoLayout({ state: "state" }) });
+  const a = appOf(root);
+  expect(() => a.requireDeclared(a.loadManifest(), a.detectSystem())).toThrow("(it declares no machines): nothing was written.");
+});
+
+test("a state file in this repo's folder for an undeclared machine is an orphan", () => {
+  const root = repo({ ...manifestOf((b) => b.machine("m1", {})), layout: newRepoLayout({ state: "state" }) });
+  const a = appOf(root);
+  for (const [name, os] of [["m1", "linux"], ["other-box", "macos"]]) {
+    put(root + "/state/" + name + ".json", encode(newMachineState({ schemaVersion: 1, machine: name, os, arch: "arm64" })));
+  }
+  expect(a.orphanStates(a.loadManifest())).toEqual(["other-box"]);
 });
 
 test("reading the layout puts the SDKs' types in the repo, rewriting stale ones", () => {

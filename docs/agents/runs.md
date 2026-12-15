@@ -103,6 +103,20 @@ version string.
 > when the content changed: clean git history, and `sync` is a no-op when
 > idle. Unknown JSON keys are ignored on read.
 
+> **Decided.** Only a machine the repo declares gets a state file, and only
+> one it declares has its configs applied. `AppContext.requireDeclared`
+> refuses first (`UndeclaredMachineException`, naming the repo and the
+> machines it declares): every state write goes through it
+> (`refreshAndWriteStateParts`), and `machine sync`, `config apply` and
+> `installer upgrade` call it before anything else changes. The wrong `--repo`
+> with a machine name from the shell (`$LOADOUT_MACHINE`) otherwise leaves a
+> state file, or a sync's commit and push, in a repo that must not hold it.
+> `machine status --no-write` only observes, with a warning; `machine status`
+> and `machine diff` warn about a state file in this repo's folder for a
+> machine it doesn't declare (`orphanStates`; a parent's machines aren't the
+> child's orphans). `loadout chezmoi` never writes state and isn't guarded:
+> `bootstrap.sh` applies a parent's configs under the child's machine name.
+
 ## Converging and upgrading
 
 > **Decided.** `machine new` and `program install` add what's missing and

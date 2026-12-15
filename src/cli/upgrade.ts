@@ -100,6 +100,7 @@ async function runUpgrade(names: string[], all: boolean, items: string[], dryRun
   // only what this repo declares. Say so before it runs.
   if (sweep) echo(Style.dim("  This upgrades everything each mechanism manages — including packages loadout doesn't declare."));
   if (dryRun) return;
+  a.requireDeclared(manifest, system);
   confirmOrAbort(yes);
   await askForSudoUpfront(a.runner, needsSudo);
 

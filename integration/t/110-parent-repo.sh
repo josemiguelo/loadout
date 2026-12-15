@@ -57,6 +57,19 @@ echo "$OUT" | grep -q "program 'forgotten' isn't installed on any machine" || fa
 echo "$OUT" | grep -q "warning:.*'marker'" && fail "the parent's declarations are the parent's to judge: $OUT"
 ok "a child repo compiles against its parent: the lock names it, holds the child's machines only, and warns about the child's own"
 
+# --- the parent never learns the child's machine ----------------------------
+# The child's machine name with --repo pointing at the parent (a shell that
+# exports LOADOUT_MACHINE, a command given the wrong --repo): refused, and the
+# parent's state folder is left as it was.
+BEFORE=$(find dots/machines/state -type f | LC_ALL=C sort | xargs cat | cksum)
+for cmd in "machine status" "machine sync"; do
+    OUT=$("$BIN" --repo dots --machine work $cmd 2>&1) && fail "the parent must refuse the child's machine on $cmd: $OUT"
+    echo "$OUT" | grep -q "machine 'work' is not declared in the repo .*dots" || fail "$cmd names the machine and the parent: $OUT"
+done
+[ ! -e dots/machines/state/work.json ] || fail "the parent got a state file for the child's machine"
+[ "$(find dots/machines/state -type f | LC_ALL=C sort | xargs cat | cksum)" = "$BEFORE" ] || fail "the parent's state folder changed"
+ok "a child's machine run against its parent is refused, and the parent's state folder stays as it was"
+
 # --- run: each repo's command in its own checkout ---------------------------
 mkdir -p where
 WHERE_OUT=$PWD/where

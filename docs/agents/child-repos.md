@@ -59,5 +59,6 @@ schema from the parent's checkout (tsconfig's `"parent/*"` alias, which
   child root, except `refreshTypes` on the parent's; the parent's `StateStore` is
   read-only; its git only pulls). `integration/t/110-parent-repo.sh` checksums
   the parent, its types aside, around every command, and checks the types
-  are there. `init --parent <path> [--name n]` scaffolds a
+  are there. A child's machine name against the parent's repo (the wrong
+  `--repo`) is refused before it writes (`runs.md`, "State files"). `init --parent <path> [--name n]` scaffolds a
   child.

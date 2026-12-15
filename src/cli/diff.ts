@@ -2,6 +2,7 @@ import type { MachineState } from "../core/coremodel/coremodel.ts";
 import * as diff from "../core/diff/diff.ts";
 import { joinPath, trimSpace } from "../model/index.ts";
 import type { Command } from "./args.ts";
+import { orphanWarnings } from "./converge.ts";
 import { exitWith } from "./errors.ts";
 import { commandHelp, stringFlag } from "./help.ts";
 import { appCtx, subcommand } from "./root.ts";
@@ -62,6 +63,7 @@ async function runDiff(machines: string, given: boolean): Promise<void> {
     if (filter === undefined || filter.includes(name)) states.push(s);
   }
   for (const w of a.fleetWarnings()) echoErr("warning: " + w);
+  for (const w of orphanWarnings(a, manifest)) echoErr("warning: " + w);
 
   if (states.length === 0) {
     const layout = a.layout();

@@ -82,7 +82,10 @@ OUT=$("$BIN" --repo repo repo compile 2>&1) || fail "the scaffold compiles: $OUT
 repo_files > files.after
 echo "$OUT" | grep -q "wrote loadout.lock.json" || fail "compile says what it wrote: $OUT"
 [ -f repo/loadout.lock.json ] || fail "compile writes the lock"
-"$BIN" --repo repo --machine m1 machine status >/dev/null || fail "status reads the compiled scaffold"
+# The scaffold declares this machine by its hostname: status needs a declared machine.
+M=$(sed -nE 's/^machine<Data>\("([^"]+)".*/\1/p' repo/machines/machines.loadout.ts | head -1)
+[ -n "$M" ] || fail "the scaffold declares a machine"
+"$BIN" --repo repo --machine "$M" machine status >/dev/null || fail "status reads the compiled scaffold"
 ok "init's scaffold compiles and status reads it"
 
 # Compile is the binary's own: no build folder, no cache, nothing in the
@@ -110,7 +113,7 @@ printf '\n// edited\n' >> repo/programs/cli.loadout.ts
 OUT=$("$BIN" --repo repo --machine m1 machine status 2>&1) && fail "a stale lock must be refused"
 echo "$OUT" | grep -q "the manifests changed since loadout.lock.json was written — run: loadout repo compile" || fail "the stale lock is named: $OUT"
 "$BIN" --repo repo repo compile >/dev/null || fail "recompile exits 0"
-"$BIN" --repo repo --machine m1 machine status >/dev/null || fail "status reads the fresh lock"
+"$BIN" --repo repo --machine "$M" machine status >/dev/null || fail "status reads the fresh lock"
 ok "a lock older than its sources is refused until compiled again"
 
 # A module a manifest imports is a source too, though no include() names it:
@@ -133,14 +136,14 @@ rm -r repo/programs/lib repo/programs/fd.loadout.ts
 ok "a helper module a manifest imports is a source: editing it makes the lock stale"
 
 # --- an unreadable state file is a warning, not a crash ------------------
-printf '{ this is not json' > repo/machines/state/m1.json
-OUT=$("$BIN" --repo repo --machine m1 machine status --no-write 2>&1) || fail "status survives a corrupt state file"
+printf '{ this is not json' > repo/machines/state/$M.json
+OUT=$("$BIN" --repo repo --machine "$M" machine status --no-write 2>&1) || fail "status survives a corrupt state file"
 echo "$OUT" | grep -q "not readable state" || fail "a corrupt state file warns"
 echo "$OUT" | grep -qE '^ +at .+:[0-9]+:[0-9]+\)?$' && fail "a corrupt state file must not crash" || true
-OUT=$("$BIN" --repo repo --machine m1 machine diff 2>&1 || true)
+OUT=$("$BIN" --repo repo --machine "$M" machine diff 2>&1 || true)
 echo "$OUT" | grep -q "not readable state" || fail "diff warns about a corrupt state file instead of hiding it"
-rm -f repo/machines/state/m1.json
-"$BIN" --repo repo --machine m1 machine status >/dev/null || fail "status rewrites the state file"
+rm -f repo/machines/state/$M.json
+"$BIN" --repo repo --machine "$M" machine status >/dev/null || fail "status rewrites the state file"
 ok "an unreadable state file warns and is skipped, never a stack trace"
 
 # --- installers are the repo's own ---------------------------------------

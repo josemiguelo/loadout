@@ -26,6 +26,15 @@ export function planInstalls(p: ProgramPlan): engine.InstallItem[] {
   return engine.installs(p.items);
 }
 
+/**
+ * orphanWarnings is one warning per state file this repo holds for a machine
+ * it doesn't declare (a leftover, or a machine that belongs to another repo).
+ */
+export function orphanWarnings(a: AppContext, manifest: Manifest): string[] {
+  const folder = a.layout().state;
+  return a.orphanStates(manifest).map((name) => folder + "/" + name + ".json is for a machine this repo doesn't declare: delete it, or declare the machine");
+}
+
 /** machineOf is machine's config, an empty one (nothing mapped) when it isn't declared. */
 export function machineOf(manifest: Manifest, machine: string): MachineConfig {
   return manifest.machines.get(machine) ?? newMachineConfig();

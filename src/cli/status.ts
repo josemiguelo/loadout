@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { type AppContext, behindRelease } from "../app/index.ts";
 import {
   configApplied,
@@ -13,6 +14,7 @@ import { encode } from "../core/state/index.ts";
 import { sortedStrings } from "../model/index.ts";
 import { VERSION } from "../version.ts";
 import type { Command } from "./args.ts";
+import { orphanWarnings } from "./converge.ts";
 import { boolFlag, commandHelp } from "./help.ts";
 import { appCtx, subcommand } from "./root.ts";
 import { echo, echoErr, spinning } from "./spinner.ts";
@@ -59,6 +61,14 @@ async function runStatus(a: AppContext, jsonOut: boolean, noWrite: boolean): Pro
     return { state: s, detail: a.lastScriptDetail(), toolsDown: a.lastToolsDown(), configsDown: a.lastConfigsDown() };
   });
   for (const w of store.lastWarnings()) echoErr("warning: " + w);
+  // Only --no-write gets here with an undeclared machine: writing refused.
+  if (!manifest.machines.has(system.machine)) {
+    echoErr(
+      "warning: machine '" + system.machine + "' is not declared in the repo " + resolve(a.repoRoot) +
+        ": no programs or scripts are mapped to it and its configs use the data defaults; check --repo / $LOADOUT_REPO and --machine / $LOADOUT_MACHINE",
+    );
+  }
+  for (const w of orphanWarnings(a, manifest)) echoErr("warning: " + w);
 
   if (jsonOut) {
     echo(encode(seen.state).replace(/\n$/, ""));
