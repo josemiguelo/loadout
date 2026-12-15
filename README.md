@@ -81,7 +81,7 @@ TypeScript scripts run with; so is chezmoi, which applies your dotfiles.
 | | Command | What it does |
 |---|---|---|
 | **start here** | `loadout` | The home screen: every subject (programs, scripts, configs, remote, fleet) with its verdict, its list beside it. Tick rows, press enter, confirm: the command runs in a panel inside the screen, where sudo and prompts are answered (`ctrl+]` back to the dashboard, Ctrl-C stops it). `i` explains a row, `/` filters, ctrl+p lists every command, ctrl+g every key; r/S/U/C re-check, sync, self upgrade, set up; `t` switches dark/light. A pipe gets help instead |
-| **machine** | `machine status` | This machine vs its loadout: every check re-asked, drift explained, state file written |
+| **machine** | `machine status` | This machine vs its loadout: every check re-asked, drift explained, state file written (only for a machine the repo declares; `--no-write` only looks) |
 | | `machine new` | Set it up: every missing program, then the setup scripts; what's marked `canWait` (slow, optional) comes after all of it (`--skip-later` stops before) |
 | | `machine outdated` | What newer versions exist (dnf/brew/flathub/…, one batch call each), loadout itself and custom `outdated` sources included |
 | | `machine sync` | Pull, apply configs, refresh state, commit *only this machine's state file*, push; upgrades loadout first when the pulled repo needs a newer one, and ends naming what's left to install or run |
