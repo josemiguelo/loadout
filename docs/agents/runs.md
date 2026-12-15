@@ -108,7 +108,8 @@ version string.
 > refuses first (`UndeclaredMachineException`, naming the repo and the
 > machines it declares): every state write goes through it
 > (`refreshAndWriteStateParts`), and `machine sync`, `config apply` and
-> `installer upgrade` call it before anything else changes. The wrong `--repo`
+> `installer upgrade` call it before anything else changes (upgrade, before it
+> plans: `--item` doesn't depend on the machine). The wrong `--repo`
 > with a machine name from the shell (`$LOADOUT_MACHINE`) otherwise leaves a
 > state file, or a sync's commit and push, in a repo that must not hold it.
 > `machine status --no-write` only observes, with a warning; `machine status`

@@ -78,3 +78,14 @@ echo "$OUT" | grep -q "<source>/<name>" || fail "--item without a source says th
 OUT=$("$BIN" --repo irepo --machine m1 installer upgrade --item readonly/x --yes 2>&1 || true)
 echo "$OUT" | grep -q "declares no upgrade command" || fail "a read-only source is refused"
 ok "upgrade --item moves single items of a custom source, alone or beside mechanisms"
+
+# A machine the repo doesn't declare: every kind of target is refused before a
+# step runs (--item doesn't depend on the machine, --all would find nothing).
+rm -f irepo/pulled-*.txt irepo/swept.txt
+for args in "--all" "pm" "--item plugins/tpack --yes" "--item plugins/tpack --dry-run" "pm --item plugins/tpack --yes"; do
+    OUT=$("$BIN" --repo irepo --machine ghost installer upgrade $args 2>&1) && fail "upgrade $args must refuse an undeclared machine: $OUT"
+    echo "$OUT" | grep -q "machine 'ghost' is not declared in the repo .* (it declares: m1): nothing was written" || fail "upgrade $args names the machine and the repo: $OUT"
+done
+[ ! -e irepo/pulled-tpack.txt ] && [ ! -e irepo/swept.txt ] || fail "an upgrade step ran for an undeclared machine"
+[ -z "$(find irepo -name ghost.json)" ] || fail "a state file for an undeclared machine"
+ok "upgrade refuses a machine the repo doesn't declare, for every kind of target, before anything runs"

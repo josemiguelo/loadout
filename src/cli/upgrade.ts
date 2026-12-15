@@ -53,6 +53,10 @@ async function runUpgrade(names: string[], all: boolean, items: string[], dryRun
 
   const manifest = a.loadManifest();
   const system = a.detectSystem();
+  // Before any planning: --item doesn't depend on the machine, so its step
+  // would otherwise run for a machine the repo doesn't declare, and --all
+  // would say nothing needs upgrading there.
+  a.requireDeclared(manifest, system);
   const store = a.stateStore();
   const before: ReadonlyMap<string, ProgramState> = store.read(system.machine)?.programs ?? new Map();
   for (const w of store.lastWarnings()) echoErr("warning: " + w);
@@ -100,7 +104,6 @@ async function runUpgrade(names: string[], all: boolean, items: string[], dryRun
   // only what this repo declares. Say so before it runs.
   if (sweep) echo(Style.dim("  This upgrades everything each mechanism manages — including packages loadout doesn't declare."));
   if (dryRun) return;
-  a.requireDeclared(manifest, system);
   confirmOrAbort(yes);
   await askForSudoUpfront(a.runner, needsSudo);
 
