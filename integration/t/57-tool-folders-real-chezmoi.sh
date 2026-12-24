@@ -281,6 +281,28 @@ commands_tests() {
     ok "a plain chezmoi re-add over a shim is kept and refused; deleting it brings the shim back"
 }
 
+# config apply <name> of a config whose folders aren't there yet: chezmoi writes a
+# file it's given only into a folder that's there, so loadout makes them first.
+new_folders_tests() {
+    local H="$PWD/nhome"
+    mkdir -p "$H"
+    rc() { HOME="$H" XDG_CONFIG_HOME="$H/.config" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" "$BIN" "$@"; }
+
+    basic_repo nf
+    repo_opt nf/loadout.ts 'dotfiles: { tools: "tools/*", home: ".home" }'
+    mkdir -p nf/tools/app/home/private_dot_config/app/mods/a nf/tools/zsh/home
+    echo 'main' > nf/tools/app/home/private_dot_config/app/mods/a/main.js
+    echo 'zshenv' > nf/tools/zsh/home/dot_zshenv
+    compile_repo nf
+    [ ! -e "$H/.config/app" ] || fail "the config's folders aren't there before the apply"
+    OUT=$(rc --repo nf --machine m1 config apply app 2>&1) || fail "config apply app, its folders not there yet: $OUT"
+    [ "$(cat "$H/.config/app/mods/a/main.js" 2>/dev/null)" = main ] || fail "its file lands in the folders made for it: $(find "$H/.config" 2>&1)"
+    [ ! -e "$H/.zshenv" ] || fail "and only its own: zsh isn't applied"
+    OUT=$(rc --repo nf --machine m1 config apply app 2>&1) || fail "applying it again, its folders there: $OUT"
+    ok "config apply <name> makes the folders its files go in when they aren't there yet"
+}
+
 real_chezmoi_tests
 cd "$(new_work)" && safety_tests
 cd "$(new_work)" && commands_tests
+cd "$(new_work)" && new_folders_tests

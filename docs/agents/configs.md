@@ -33,7 +33,12 @@ by its absolute path.
   `status` says it once (`StatusEngine.lastConfigsDown`); never a
   refusal for status.
 - **Writing**: `config apply [unit…]` and `machine sync` run `chezmoi apply --no-tty`
-  (a unit = its targets, absolute via `chezmoi target-path`). Without a
+  (a unit = its targets, absolute via `chezmoi target-path`). chezmoi
+  writes a file it's given only into a folder that's there (`stat …: no
+  such file or directory` otherwise), so a named unit's apply first
+  applies the managed folders on the way to its targets that aren't
+  there yet, each alone (`--include dirs --recursive=false`, `homeApply`);
+  folders already there are left alone. Without a
   terminal chezmoi aborts the whole apply on a file edited in place
   (it would ask), so both refuse first when a file they'd replace is
   edited AND drifted (`refuseEdited`, cli/apply-config.ts), naming the files:

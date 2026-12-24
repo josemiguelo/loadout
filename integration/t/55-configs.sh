@@ -6,7 +6,8 @@ CZ=$PWD/cz
 mkdir -p "$CZ/bin" "$CZ/home"
 cat > "$CZ/bin/chezmoi" <<'SH'
 #!/bin/sh
-# Stub: logs every call; answers managed/status/target-path from $CZ files;
+# Stub: logs every call; answers managed/status/target-path from $CZ files
+# (it manages no folders: `managed --include dirs` is {});
 # `apply` empties the status (everything applied) unless told to fail. A
 # source folder that isn't there fails, as chezmoi's stat does.
 echo "$*" >> "$CZ/log"
@@ -19,7 +20,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 case "$1" in
-managed) cat "$CZ/managed" ;;
+managed) case "$*" in *"--include dirs"*) echo '{}' ;; *) cat "$CZ/managed" ;; esac ;;
 status) cat "$CZ/status" ;;
 target-path) echo "$CZ/home" ;;
 apply)

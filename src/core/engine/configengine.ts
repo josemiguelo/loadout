@@ -86,13 +86,15 @@ export class ConfigEngine {
   /**
    * sources: a source without a label ("") is "this repo"; env undefined =
    * the environment as it is; bin is the chezmoi every source runs, absolute
-   * (sudo's PATH may not have it: secure_path).
+   * (sudo's PATH may not have it: secure_path); exists says whether an
+   * absolute path in $HOME is there (a folder a home apply creates first).
    */
   constructor(
     private readonly runner: ProcessRunner,
     sources: readonly ConfigSource[],
     private readonly env: Record<string, string> | undefined,
     readonly bin: string,
+    private readonly exists: (path: string) => boolean,
   ) {
     this.sources = sources.map((s) => (s.label === "" ? { ...s, label: "this repo" } : { ...s }));
   }
@@ -272,8 +274,8 @@ export class ConfigEngine {
     for (const f of extra) flags += " " + shellQuote(f);
     if (this.sources.length === 1 && this.sources[0]!.root === undefined) {
       const source = this.sources[0]!;
-      const paths = targets !== undefined ? await this.paths(source, targets) : "";
-      return { line: chezmoi(this.bin, source) + flags + paths, cwd: "", env: this.env };
+      const line = targets === undefined ? chezmoi(this.bin, source) + flags : await this.homeApply(source, flags, targets);
+      return { line, cwd: "", env: this.env };
     }
     // Each source applies its own targets, the parent's first.
     const managed = await this.managed();
@@ -294,7 +296,7 @@ export class ConfigEngine {
         if (await this.rootWork(m.source, m.source.root, mine)) out.push(await this.rootApply(m.source, m.source.root, flags, mine));
         continue;
       }
-      out.push(chezmoi(this.bin, m.source) + flags + (mine === undefined ? "" : await this.paths(m.source, mine)));
+      out.push(mine === undefined ? chezmoi(this.bin, m.source) + flags : await this.homeApply(m.source, flags, mine));
     }
     if (out.length === 0) out = ["true"];
     return { line: out.join(" && "), cwd: "", env: this.env };
@@ -386,9 +388,23 @@ export class ConfigEngine {
     return false;
   }
 
-  private async paths(source: ConfigSource, targets: readonly string[]): Promise<string> {
+  /**
+   * homeApply is a home source's apply of the targets named. chezmoi writes a
+   * file it's given only into a folder that's there, so the managed folders on
+   * the way to a target that aren't there yet go first, each alone (a folder
+   * applied whole would take the rest of its contents with it); folders already
+   * there are left as they are.
+   */
+  private async homeApply(source: ConfigSource, flags: string, targets: readonly string[]): Promise<string> {
     const destination = trimSpace(await this.ask(source, "target-path"));
-    return targets.map((t) => " " + shellQuote(destination + "/" + t)).join("");
+    const folders: string[] = [];
+    for (const [target, m] of await this.managedJSON(source, "dirs")) {
+      if (targets.some((t) => t.startsWith(target + "/")) && !this.exists(m.absolute)) folders.push(m.absolute);
+    }
+    sortStrings(folders);
+    const files = chezmoi(this.bin, source) + flags + targets.map((t) => " " + shellQuote(destination + "/" + t)).join("");
+    if (folders.length === 0) return files;
+    return chezmoi(this.bin, source) + flags + " --include dirs --recursive=false" + folders.map((f) => " " + shellQuote(f)).join("") + " && " + files;
   }
 
   private async ask(source: ConfigSource, args: string): Promise<string> {
@@ -413,13 +429,19 @@ export class ConfigEngine {
 }
 
 /** newConfigEngine is bin over sources (a source without a label is "this repo"), run with env. */
-export function newConfigEngine(runner: ProcessRunner, sources: readonly ConfigSource[], env: Record<string, string> | undefined, bin: string): ConfigEngine {
-  return new ConfigEngine(runner, sources, env, bin);
+export function newConfigEngine(
+  runner: ProcessRunner,
+  sources: readonly ConfigSource[],
+  env: Record<string, string> | undefined,
+  bin: string,
+  exists: (path: string) => boolean,
+): ConfigEngine {
+  return new ConfigEngine(runner, sources, env, bin, exists);
 }
 
 /** newSingleConfigEngine is bin over one source directory, this repo's. */
-export function newSingleConfigEngine(runner: ProcessRunner, sourceDir: string, bin: string): ConfigEngine {
-  return new ConfigEngine(runner, [{ dir: sourceDir, label: "" }], undefined, bin);
+export function newSingleConfigEngine(runner: ProcessRunner, sourceDir: string, bin: string, exists: (path: string) => boolean): ConfigEngine {
+  return new ConfigEngine(runner, [{ dir: sourceDir, label: "" }], undefined, bin, exists);
 }
 
 /** firstLine is a failed chezmoi's reason, one line: its first words on stderr, else stdout, else the exit code. */

@@ -315,7 +315,7 @@ export class AppContext {
       // LOADOUT_USER is the same on both sides of a root config (observed as
       // the user, applied as root): templates use it, not .chezmoi.username.
       const env = { LOADOUT_REPO: root, LOADOUT_MACHINE: this.detectSystem().machine, LOADOUT_USER: userInfo().username };
-      return engine.newConfigEngine(this.runner, sources, env, chezmoi.bin(bun.home()));
+      return engine.newConfigEngine(this.runner, sources, env, chezmoi.bin(bun.home()), pathThere);
     });
   }
 
@@ -498,9 +498,10 @@ function rootSide(dir: string): engine.RootSide {
 }
 
 /**
- * pathThere says whether p is there, for a root apply's first pass: a path
- * this user can't look at (under /root, /var/lib/bluetooth) counts as there,
- * so it's left alone, never applied as root to a mode the source names.
+ * pathThere says whether p is there, for the folders an apply creates first
+ * (a root apply's first pass, a home apply's missing folders): a path this
+ * user can't look at (under /root, /var/lib/bluetooth) counts as there, so
+ * it's left alone, never applied as root to a mode the source names.
  */
 export function pathThere(p: string): boolean {
   try {

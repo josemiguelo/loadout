@@ -15,10 +15,19 @@ import { newVersionChecker } from "./versionchecker.ts";
 const cz = "'chezmoi' --source '/repo/configs' --no-pager";
 const czManaged = cz + " managed --include files,symlinks";
 const czStatus = cz + " status --include files,symlinks";
+const czDirs = cz + " managed --include dirs --path-style all --format json";
 
-function configs(runner: Runner): ConfigEngine {
-  return newSingleConfigEngine(runner, "/repo/configs", "chezmoi");
+/** there: the absolute paths in $HOME that are there (every other folder is missing). */
+function configs(runner: Runner, there: string[] = []): ConfigEngine {
+  return newSingleConfigEngine(runner, "/repo/configs", "chezmoi", (p) => there.includes(p));
 }
+
+const homeDirs = JSON.stringify({
+  ".config": { absolute: "/home/me/.config", sourceRelative: "private_dot_config" },
+  ".config/zsh": { absolute: "/home/me/.config/zsh", sourceRelative: "private_dot_config/zsh" },
+  ".config/zsh/conf.d": { absolute: "/home/me/.config/zsh/conf.d", sourceRelative: "private_dot_config/zsh/conf.d" },
+  ".config/tmux": { absolute: "/home/me/.config/tmux", sourceRelative: "private_dot_config/tmux" },
+});
 
 const managedOut = ".config/tmux/tmux.conf\n.config/zsh/.zshrc\n.config/zsh/conf.d/a.zsh\n.config/starship.toml\n.zshenv\n.local/bin/x\n";
 
@@ -86,11 +95,24 @@ async function applyLine(engine: ConfigEngine, targets: string[] | undefined, fo
 }
 
 test("apply names absolute targets and forces only when asked", async () => {
-  const engine = configs(newRunner().onCommand(cz + " target-path", stdout("/home/me\n")));
+  const runner = newRunner().onCommand(cz + " target-path", stdout("/home/me\n")).onCommand(czDirs, stdout(homeDirs));
+  const engine = configs(runner, ["/home/me/.config", "/home/me/.config/zsh", "/home/me/.config/zsh/conf.d", "/home/me/.config/tmux"]);
   expect(await applyLine(engine, undefined, false)).toBe(cz + " apply --no-tty");
   expect(await applyLine(engine, [".config/zsh/.zshrc", "it's"], true)).toBe(
     cz + ` apply --no-tty --force '/home/me/.config/zsh/.zshrc' '/home/me/it'\\''s'`,
   );
+});
+
+test("apply makes the folders on the way to a target that aren't there yet first, each alone", async () => {
+  const runner = newRunner().onCommand(cz + " target-path", stdout("/home/me\n")).onCommand(czDirs, stdout(homeDirs));
+  // .config is there; zsh and its conf.d aren't; tmux isn't on the way.
+  const engine = configs(runner, ["/home/me/.config"]);
+  expect(await applyLine(engine, [".config/zsh/conf.d/a.zsh"], false)).toBe(
+    cz + " apply --no-tty --include dirs --recursive=false '/home/me/.config/zsh' '/home/me/.config/zsh/conf.d'" +
+      " && " + cz + " apply --no-tty '/home/me/.config/zsh/conf.d/a.zsh'",
+  );
+  // Applying everything needs no first pass: chezmoi makes the folders itself.
+  expect(await applyLine(engine, undefined, false)).toBe(cz + " apply --no-tty");
 });
 
 test("a chezmoi that can't answer is a refusal", async () => {
@@ -114,6 +136,7 @@ function both(runner: Runner): ConfigEngine {
     ],
     loadoutEnv,
     "chezmoi",
+    () => true,
   );
 }
 
@@ -124,7 +147,9 @@ function twoSources(parentManaged: string, childManaged: string, parentStatus: s
     .onCommand(parentCz + " status --include files,symlinks", stdout(parentStatus))
     .onCommand(childCz + " status --include files,symlinks", stdout(childStatus))
     .onCommand(parentCz + " target-path", stdout("/home/u\n"))
-    .onCommand(childCz + " target-path", stdout("/home/u\n"));
+    .onCommand(childCz + " target-path", stdout("/home/u\n"))
+    .onCommand(parentCz + " managed --include dirs --path-style all --format json", stdout(""))
+    .onCommand(childCz + " managed --include dirs --path-style all --format json", stdout(""));
 }
 
 test("a unit spans both sources and drifts when either would", async () => {
@@ -215,6 +240,7 @@ function withRoot(runner: Runner, there: string[] = ["/etc", "/etc/udev"]): Conf
     ],
     { LOADOUT_REPO: "/repo", LOADOUT_MACHINE: "laptop", LOADOUT_USER: "u" },
     "chezmoi",
+    () => true,
   );
 }
 
@@ -355,6 +381,7 @@ test("each root source is asked about its own targets only, a parent's and a chi
     ],
     { LOADOUT_REPO: "/repo", LOADOUT_MACHINE: "laptop", LOADOUT_USER: "u" },
     "chezmoi",
+    () => true,
   );
   expect(await engine.rootNeedsSudo(["/etc/vpn"])).toBe(true);
   // The parent was never asked about /etc/vpn, which it doesn't manage.
