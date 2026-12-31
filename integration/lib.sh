@@ -158,7 +158,7 @@ TS
 
 # basic_repo, but laid out as a bare repo ($1) plus one linked worktree
 # ($2) checked out from it (`git worktree add`, not a plain clone) — the
-# bare-repo-plus-worktree shape `workmux` uses. Same manifest/machines as
+# bare-repo-plus-worktree shape bench uses. Same manifest/machines as
 # basic_repo (its lock committed), so the same assertions apply once
 # pointed at $2.
 worktree_repo() {

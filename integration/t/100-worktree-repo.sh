@@ -1,5 +1,5 @@
 # --repo pointed at a linked worktree (bare-repo-plus-worktree layout, e.g.
-# via workmux), and at the bare root itself.
+# via bench), and at the bare root itself.
 
 worktree_repo bare.git wt
 
