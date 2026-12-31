@@ -1,0 +1,12 @@
+[layout]
+[[layout.tabs]]
+name = "agent"
+role = "agent"
+focus = true
+
+[[layout.tabs]]
+name = "repo"
+
+[[layout.tabs]]
+name = "master"
+command = ["sh", "-c", "cd ../master && exec \"${SHELL:-sh}\""]
